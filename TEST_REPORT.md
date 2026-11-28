@@ -176,3 +176,31 @@ Firebase CLI의 직접 도구 릴리스와 간접 알림을 분리했다. 감사
 현재 앨범의 권리 상태 대신 다른 앨범 상태가 영향을 줄 수 있던 최근 조회의 SQL 별칭을 수정했다. D1 식 트리 한도에 걸린 컬렉션 가시성은 계정별 검증 CTE로 나눴다. 빈 PUT의 로컬 스트림 처리, 외래키 연쇄 삭제의 행 수, 첫 사진 출처의 동시 시각 처리도 확인했다. 원본이 분리된 뒤 저장 참조의 FK 때문에 미디어 정리가 멈추는 경계에 실제 R2 회귀 시험을 추가했다.
 
 로컬 대표 화면 7장은 .local/dev-08-preview에 보관한다. 디버그 APK는 apps/mobile/build/app/outputs/flutter-apk/app-debug.apk에서 확인한다. [검색 측정](SEARCH_GUIDE.md) · [보존](DATA_RETENTION_GUIDE.md)
+
+
+## 2026-11-28 DEV-09
+
+| 검사 | 결과와 재현 |
+|---|---|
+| API·D1·R2 | `npm test` 60건(신규 5)을 확인했다. v11에서 v12로 적용한 뒤 이전 11개 체크섬은 일치했다. D1은 일반·가상 오브젝트 기준 56→60개 테이블이다. 12개 혼합 음성 요청의 로컬 D1은 읽기 618행, 쓰기 36행이었다. |
+| 실제 로컬 연동 | `npm run test:membership`에서 Firebase Auth Emulator, 실제 Workers·D1·R2의 VOICE/RADIO, 206 본문, FFmpeg 15초 지점에서 3초 디코드와 최근 조회를 확인했다. Flutter Dart 전송은 `flutter test test/discovery_local_test.dart --dart-define=DEV08_LOCAL=true --dart-define=DEV09_AUDIO_LOCAL=true` 별도 1건으로 검증했다. |
+| 파일 권한 및 복구 | HEAD 및 GET, 단일 구간, suffix, If-Range, 416, 차단·권리 취소·정체성 비활성·기능 제한, 미참조 음원 저장 공간 회수, 연결된 객체 보존, 암호화 D1 복원 후 FTS 재생성과 삭제 저널을 확인했다. |
+| Flutter 회귀·화면 | 179건 통과(신규 15), 별도 실연결 1건은 일반 스위트에서 건너뛴다. 320/390/430/768dp × 100/130/200%에서 목록·상세·미니·전체 화면의 합성 UI, Golden 회귀와 계정별 위치 복원을 검증했다. 캡처 옵션은 CAPTURE_DEV09다. |
+| 빌드·설정 | API 타입·ESLint·Vite 빌드와 로컬 readiness, Flutter format/analyze/bundle 및 Android ARM64 디버그 APK 빌드·서명을 확인했다. 강제 개발 플래그를 사용해 만든 릴리스 APK의 release 평문 HTTP 금지와 AOT 개발 연결 표식 부재를 확인했다. |
+| 실기기와 네이티브 | Windows에는 사용 가능한 Android 하이퍼바이저가 없고 E:의 소프트웨어 에뮬레이터가 두 번 모두 adb offline 상태였다. 네이티브 엔진 재생, Android 미디어 알림, 잠금 화면, Bluetooth, 통화, 배터리·발열, iOS 빌드·기기는 후속 검증이다. FFmpeg 실디코드, Flutter 위젯과 제품 엔진 검증은 서로 다른 증거다. |
+| 보안·권리 | 원본 54개 SHA-256 일치. 공개로 도달 가능한 Git 이력의 보호된 미디어·개인정보·인증 정보 검사를 통과했다. npm 루트 0건, Pub 잠금 패키지 111개의 OSV 0건. Firebase CLI 15.37.0은 개발 그래프 중간 등급 14건을 유지한다. |
+| 비용 | 운영 리소스 생성·결제 없이 추가 서버 운영비 0엔. 로컬 합성 데이터·사용량 추정은 실제 공급자 CPU나 청구 측정값과 구분한다. [음성 비용](AUDIO_COST_MODEL.md). |
+
+해결한 문제에는 Node 타입 제거 모드와 호환되지 않는 parameter property, 공유 최근 조회의 유형 라우팅, AV 파일 승인 뒤 격리 복사 공간의 미회수, 음성 참조와 일반 고아 삭제 경쟁, 글꼴 테마 전환 및 필터 대비가 포함된다. GitHub 검증은 [DEV-09 PR 및 검사](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-09-audio-playback)와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에 연결한다.
+
+
+Firebase CLI의 직접 패키지 항목은 firebase-tools다. 간접 항목은 @google-cloud/pubsub, @opentelemetry/core, archiver, archiver-utils, exegesis, gaxios, gcp-metadata, glob, google-gax, minimatch, rimraf, uuid 및 zip-stream이다. 검사 시 공개 최신 CLI도 15.37.0이었다. 에뮬레이터는 개발·CI loopback 합성 데이터로만 사용하고 운영 의존성 그래프에서 제외한다. CLI 완화와 수정 버전 검토는 후속 플랫폼 작업에서 반복한다.
+
+
+AndroidX Media3 1.4.1의 주요 Maven 아티팩트 7개는 OSV 조회에서 보고된 advisory가 없었다. 플러그인 문서와 잠금 패키지로 버전·MIT/Apache-2.0 라이선스를 확인했다. 최신 OS 디코더, 네이티브 동작과 서드파티 검증의 범위는 출시 전 다시 확인한다.
+
+
+동일한 ARM64 디버그 옵션과 클린 소스로 비교한 APK 크기는 DEV-08 105,097,126바이트, DEV-09 109,142,306바이트다. 4,045,180바이트(3.85%) 증가했다. 기존 작업 디렉터리의 증분 APK에는 빌드 갱신 공간이 남아 클린 비교에서 제외했다. PR 최초 API 작업은 러너에 FFmpeg 실행 파일이 없어 테스트 시작 전에 종료됐다. CI는 Ubuntu 공식 패키지로 FFmpeg를 설치한다.
+
+
+FFmpeg 6.1의 seek 디코드 종료 타임스탬프는 2.984초, Windows의 FFmpeg 9.1은 3.000초였다. 요청은 3초를 유지하며 종료 상태와 48kHz AAC 1프레임 이내의 시간 오차를 필수 검증한다.

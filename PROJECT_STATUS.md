@@ -81,3 +81,13 @@ DEV-06 **COMPLETE**는 [PR #8](https://github.com/Raccoon26/Project-Soramaru/pul
 DEV-07 **COMPLETE**는 [PR #9](https://github.com/Raccoon26/Project-Soramaru/pull/9) 병합 커밋 `7eb9aa18a020f6dc53b15762f1124d56f5517abf`에서 확인했다. DEV-08의 병합과 최종 CI 증거는 [PR #10](https://github.com/Raccoon26/Project-Soramaru/pull/10)과 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다. [검색](SEARCH_GUIDE.md) · [컬렉션](COLLECTION_GUIDE.md) · [테스트 보고](TEST_REPORT.md)
 
 로컬 검증에서 API 55건, Flutter 164건, 별도 Firebase 및 Flutter 실연결 시험, D1 v11·R2, 일본어 검색 비교, Android 디버그 서명을 확인했다. 운영 D1 tokenizer·CPU·청구량과 실기기, iOS 빌드, 권리 승인은 출시 조건이다. 기존 공개 이력에서 보호된 원본이나 비밀 값이 발견되지 않았으며 원본 54개 해시가 일치했다.
+
+
+## DEV-09 VOICE·RADIO
+
+DEV-08 **COMPLETE**의 기준은 [PR #10](https://github.com/Raccoon26/Project-Soramaru/pull/10) 병합 커밋 `eff85c934ee417579e8d06828ea5a20d4eba5ada`다. DEV-09의 개발 브랜치는 `dev/dev-09-audio-playback`이다.
+
+- D1 v12는 공식 음성 카탈로그·트랙·검색 문서를 추가한다. Worker가 회원·권리·공개 시각을 확인한 뒤 비공개 R2에서 단일 Range를 스트리밍한다.
+- Flutter C03/C04/C05에 목록·상세와 공동 플레이어를 연결했다. 별도 재생 화면과 하단 미니를 공유하고 로컬 위치를 암호화한다.
+- 로컬 실측과 미검증을 [테스트 보고](TEST_REPORT.md)에, 사용량과 발행 목표를 [음성 비용](AUDIO_COST_MODEL.md)에 기록한다. 외부 출시·권리·다운로드·실제 아티스트 발행은 해당 승인과 후속 DEV에 연결한다.
+- 운영 서비스·계정·유료 리소스를 생성한 내역이 없고 서버 운영비 증분은 0엔이다. Android 실제 네이티브 재생 및 iOS 빌드는 출시 검증에 남는다. [DEV-09 PR와 병합](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-09-audio-playback) · [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain).

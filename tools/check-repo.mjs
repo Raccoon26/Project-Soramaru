@@ -22,6 +22,8 @@ const documents = [
   'COMMENT_GUIDE.md', 'REACTION_GUIDE.md', 'STAMP_GUIDE.md', 'INTERACTION_EVENT_GUIDE.md',
   'SEARCH_GUIDE.md', 'TAG_DISCOVERY_GUIDE.md', 'FAVORITES_GUIDE.md', 'COLLECTION_GUIDE.md',
   'RECENT_CONTENT_GUIDE.md', 'DATA_RETENTION_GUIDE.md',
+  'AUDIO_PLAYBACK_GUIDE.md', 'AUDIO_STREAMING_GUIDE.md', 'AUDIO_FORMAT_GUIDE.md',
+  'AUDIO_SESSION_GUIDE.md', 'AUDIO_RIGHTS_GUIDE.md', 'AUDIO_COST_MODEL.md',
 ];
 const rows = (filename, pattern) =>
   read(filename).split(/\r?\n/).filter((line) => pattern.test(line))

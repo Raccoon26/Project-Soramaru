@@ -27,3 +27,8 @@ F06은 게시물·사용자·태그를, GALLERY의 검색 버튼은 공식 앨�
 | 50,000 | 제한 n-gram | 가능 | 346 | 1,894,196 | 40.14 | 17,627 | 11.15/12.01 | 28/8 |
 
 Miniflare D1에서 가상 테이블 MATCH와 prefix 복합 인덱스를 확인했다. 운영 D1의 tokenizer·권한·CPU·WMU 및 쿼리 시간은 별도 승인 이후 검증한다. 조회 승인과 색인 사용에 실패하면 검색 오류를 반환한다. [D1 SQL](https://developers.cloudflare.com/d1/sql-api/sql-statements/) · [SQLite trigram](https://sqlite.org/fts5.html#the_trigram_tokenizer) · [Unicode 정규화 패키지](https://pub.dev/packages/unorm_dart/versions/0.3.2)
+
+
+## 음성 검색
+
+VOICE/RADIO/word 끝점의 q는 NFKC·가나 접기·소문자·공백 정리를 적용한다. 짧은 검색은 제목 접두사, 긴 검색은 제목·설명·트랙을 담은 로컬 trigram 문서를 사용한다. 후보는 180개로 상한을 두고 공개 및 권리와 현재 버전을 재확인한다. 종류·검색어·회원과 연결한 15분 커서를 적용한다.

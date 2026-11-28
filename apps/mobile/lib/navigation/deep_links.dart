@@ -11,7 +11,7 @@ class DeepLinks {
   );
 
   static final _forumShape = RegExp(
-    r'^soramaru-dev://open/(post|profile|album|comment)/([0-9a-f-]{36})$',
+    r'^soramaru-dev://open/(post|profile|album|comment|voice)/([0-9a-f-]{36})$',
   );
 
   Destination? parse(String input) {
@@ -24,6 +24,7 @@ class DeepLinks {
       return Destination(switch (forum[1]) {
         'post' => Screen.post,
         'album' => Screen.album,
+        'voice' => Screen.voiceDetail,
         _ => Screen.user,
       }, forum[2]);
     }

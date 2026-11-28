@@ -89,6 +89,48 @@ void main() {
           headers: {'if-match': '"1"'},
           body: {'nickname': '合成の読み手'},
         );
+        if (const bool.fromEnvironment('DEV09_AUDIO_LOCAL')) {
+          final voices =
+              (await call(
+                    '/v1/content/voice?q=%E3%83%9C%E3%82%A4%E3%82%B9',
+                  ))['items']
+                  as List;
+          expect(voices, isNotEmpty);
+          final voice = voices.first as Json;
+          final detail = await call('/v1/audio/content/${voice['id']}');
+          final track = (detail['tracks'] as List).cast<Json>().last;
+          final trackId = track['id'] as String;
+          final grant = await call('/v1/audio/$trackId/grant');
+          final stream = api.audioConnection(trackId, token, session);
+          expect(stream.uri.query, isEmpty);
+          expect(stream.uri.path, grant['path']);
+          final http = HttpClient();
+          try {
+            final request = await http.getUrl(stream.uri);
+            stream.headers.forEach(request.headers.set);
+            request.headers.set('range', 'bytes=128-511');
+            final reply = await request.close();
+            expect(reply.statusCode, 206);
+            expect(
+              reply.headers.value('content-range'),
+              startsWith('bytes 128-511/'),
+            );
+            expect(
+              await reply.fold<int>(0, (sum, chunk) => sum + chunk.length),
+              384,
+            );
+          } finally {
+            http.close(force: true);
+          }
+          await call('/v1/me/recents/${voice['id']}', method: 'PUT');
+          final recent = await call('/v1/me/recents');
+          expect(
+            (recent['items'] as List).cast<Json>().any(
+              (row) => row['kind'] == 'voice',
+            ),
+            isTrue,
+          );
+        }
         final jpeg = image.Image(width: 96, height: 72);
         image.fill(jpeg, color: image.ColorRgb8(240, 170, 50));
         final bytes = Uint8List.fromList(image.encodeJpg(jpeg));

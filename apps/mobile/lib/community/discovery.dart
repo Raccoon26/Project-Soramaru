@@ -43,6 +43,7 @@ void openSearchItem(NavigationController navigation, String kind, String id) {
     'member' => Screen.user,
     'tag' => Screen.tagged,
     'album' => Screen.album,
+    'voice' || 'radio' || 'word' => Screen.voiceDetail,
     _ => Screen.post,
   };
   navigation.open<void>(Destination(screen, id));
@@ -173,12 +174,14 @@ class DiscoveryPage extends StatefulWidget {
     this.header,
     this.footer,
     this.empty = '表示する項目はありません。',
+    this.columns = 1,
     super.key,
   });
   final Community api;
   final String path, empty;
   final Map<String, String> params;
   final Widget? header, footer;
+  final int columns;
   final Widget Function(BuildContext, Json) row;
 
   @override
@@ -284,6 +287,12 @@ class _DiscoveryPageState extends State<DiscoveryPage>
 
   Widget _visible(BuildContext context) {
     final entries = rows.values.toList();
+    final columns =
+        MediaQuery.textScalerOf(context).scale(16) > 23 ||
+            MediaQuery.sizeOf(context).width < 355
+        ? 1
+        : widget.columns;
+    final lines = (entries.length + columns - 1) ~/ columns;
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
       child: ListView.builder(
@@ -294,7 +303,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
           Space.edge,
           72,
         ),
-        itemCount: entries.length + 3,
+        itemCount: lines + 3,
         itemBuilder: (context, index) {
           if (index == 0) {
             final captured = page?['capturedAt'];
@@ -308,7 +317,26 @@ class _DiscoveryPageState extends State<DiscoveryPage>
               ],
             );
           }
-          if (index <= entries.length) {
+          if (index <= lines && columns > 1) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var column = 0; column < columns; column++)
+                  Expanded(
+                    child: (index - 1) * columns + column >= entries.length
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.all(Space.sm),
+                            child: widget.row(
+                              context,
+                              entries[(index - 1) * columns + column],
+                            ),
+                          ),
+                  ),
+              ],
+            );
+          }
+          if (index <= lines) {
             return DecoratedBox(
               decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: Palette.divider)),
@@ -316,7 +344,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
               child: widget.row(context, entries[index - 1]),
             );
           }
-          if (index == entries.length + 2) {
+          if (index == lines + 2) {
             return widget.footer ?? const SizedBox.shrink();
           }
           if (busy) {
@@ -787,7 +815,7 @@ class _RecentAlbumShortcutState extends State<RecentAlbumShortcut> {
               title: Text(row['label'] as String),
               onTap: () => openSearchItem(
                 widget.navigation,
-                'album',
+                row['kind'] as String? ?? 'album',
                 row['id'] as String,
               ),
             ),
@@ -860,7 +888,11 @@ class _RecentAlbumsState extends State<RecentAlbums> {
             icon: const Icon(Icons.close),
             onPressed: () => _delete(context, api, id),
           ),
-          onTap: () => openSearchItem(widget.navigation, 'album', id),
+          onTap: () => openSearchItem(
+            widget.navigation,
+            row['kind'] as String? ?? 'album',
+            id,
+          ),
         );
       },
     );

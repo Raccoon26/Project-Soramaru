@@ -50,3 +50,8 @@ D1 Time Travel 즐겨찾기 지점 및 논리 내보내기(주간 암호화), �
 ## DEV-08 유지
 
 예약 작업에는 검색 플래그, 예산, 기존 작업 임대를 사용한다. 태그 스냅샷이 오래되거나 검색 색인·공급 계측이 불확실하면 검색 오류와 집계 지연을 표시한다. 운영 D1 tokenizer 성공, 비용 및 미전달 Outbox 운영 플로우를 승인 전 검증한다. [검색](SEARCH_GUIDE.md) · [보존](DATA_RETENTION_GUIDE.md)
+
+
+## DEV-09 점검
+
+신규 음성 배포 전에 권리·발행자·사용량과 25분/25MiB 상한을 확인한다. 전송 장애 시 저장 객체, D1 참조, media_grants_enabled, Request ID를 확인한다. 회원 데이터나 URL은 운영 티켓에 포함하지 않는다. [비용 제어](COST_CONTROL_GUIDE.md) · [음성 권리](AUDIO_RIGHTS_GUIDE.md).

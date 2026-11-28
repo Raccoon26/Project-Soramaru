@@ -119,7 +119,25 @@ abstract interface class PhotoGateway {
   });
 }
 
-class LoopbackMembership implements MembershipGateway, PhotoGateway {
+typedef AudioConnection = ({Uri uri, Map<String, String> headers});
+
+abstract interface class AudioGateway {
+  AudioConnection audioConnection(String track, String token, String session);
+}
+
+class LoopbackMembership
+    implements MembershipGateway, PhotoGateway, AudioGateway {
+  @override
+  AudioConnection audioConnection(String track, String token, String session) {
+    if (!RegExp(r'^[0-9a-f-]{36}$').hasMatch(track)) {
+      throw const MembershipFailure('invalid_request', 400);
+    }
+    return (
+      uri: _worker.replace(path: '/v1/audio/$track/stream'),
+      headers: {'Authorization': 'Bearer $token', 'X-App-Session': session},
+    );
+  }
+
   LoopbackMembership(String host)
     : _worker = Uri(scheme: 'http', host: host, port: 8787),
       _firebase = Uri(scheme: 'http', host: host, port: 9099) {
@@ -261,7 +279,7 @@ class LoopbackMembership implements MembershipGateway, PhotoGateway {
         target.hasScheme ||
         target.hasFragment ||
         !RegExp(
-          r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
+          r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/grant|content/[0-9a-f-]{36})|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
         ).hasMatch(target.path) ||
         (target.hasQuery &&
             !{
@@ -275,7 +293,7 @@ class LoopbackMembership implements MembershipGateway, PhotoGateway {
               '/v1/favorites',
             }.contains(target.path) &&
             !RegExp(
-              r'^/v1/(?:posts/[0-9a-f-]{36}/comments|gallery/[0-9a-f-]{36}/collectors|collections/[0-9a-f-]{36})$',
+              r'^/v1/(?:content/(?:voice|radio|word)|posts/[0-9a-f-]{36}/comments|gallery/[0-9a-f-]{36}/collectors|collections/[0-9a-f-]{36})$',
             ).hasMatch(target.path))) {
       throw ArgumentError('Unknown membership API path');
     }

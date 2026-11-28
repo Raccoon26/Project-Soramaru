@@ -8,7 +8,9 @@ import type { Database,Env,SqlValue } from './platform.ts';
 
 import { acceptedComment,memberVisible,postPhotoVisible,postVisible,requestTime,viewer,visibilityCte } from './visibility.ts';
 
-export type PhotoContext='post'|'profile'|'album'|'comment';
+import {audioCoverSource} from './audio-catalog.ts';
+
+export type PhotoContext='post'|'profile'|'album'|'comment'|'audio';
 export interface PhotoParent {kind:PhotoContext;id:string}
 export type PhotoVariant='full'|'thumb';
 
@@ -61,6 +63,7 @@ export class PhotoAccess {
           WHERE pr.member_id=? AND ${memberVisible('pr.member_id')}`,
         params:[parent.id,this.actor,this.actor],purpose:'avatar',
       };
+      case 'audio':return {sql:`${visibilityCte} ${audioCoverSource}`,params:[this.actor,this.now,parent.id],purpose:'gallery'};
       case 'album':return {
         sql:`SELECT c.publisher_id AS owner,pi.media_id ${albumJoin}
           JOIN photo_album_items pi ON pi.album_id=c.id WHERE c.id=? AND ${albumVisible}`,

@@ -15,7 +15,7 @@ const expectedTables = ['schema_migrations',
   'media_capacity','media_owner_capacity','media_reservations','media_objects','post_media','content_items',
   'usage_windows','feature_flags','rate_limits','scheduled_jobs','outbox','idempotency_keys','audit_events',
   'notifications','notification_reads','policy_acceptances','content_operator_grants','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
-  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins'];
+  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 
@@ -143,6 +143,7 @@ export async function restore(db,envelope,key,journal) {
     ...virtual.map(statement=>db.prepare(statement)),...records,
     db.prepare("INSERT INTO search_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='post'"),
     db.prepare("INSERT INTO album_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='album'"),
+    db.prepare('INSERT INTO audio_search_fts(rowid,body) SELECT rowid,body FROM audio_search_documents'),
     ...attach.map(statement => db.prepare(statement)),...deletion,
   ]);
   return saved.at;

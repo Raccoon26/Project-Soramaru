@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {ffmpeg,seedAudio,syntheticVoice,syntheticRadio} from '../../../tools/audio-fixtures.mjs';
 import { syntheticJpeg,seedPhotos,syntheticAlbum } from '../../../tools/photo-fixtures.mjs';
 import { digest } from '../src/platform.ts';
 import process from 'node:process';
@@ -39,7 +42,9 @@ const dbServer=simulator('test',{persist:true,slot});
 try {
   const DB=await dbServer.getD1Database('DB');
   await migrate(DB);
-  await seedPhotos({DB,APP_ENV:'test',PRIVATE_MEDIA:await dbServer.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await dbServer.getR2Bucket('QUARANTINE')});
+  const env={DB,APP_ENV:'test',PRIVATE_MEDIA:await dbServer.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await dbServer.getR2Bucket('QUARANTINE')};
+  await seedPhotos(env);
+  await seedAudio(env);
 }
 finally { await dbServer.dispose(); }
 process.env.SORAMARU_RUNTIME='test';
@@ -187,6 +192,36 @@ try {
     return result.result.id;
   };
   const save=async(actor,folder,body)=>api('/v1/collections/'+folder+'/entries',{...actor,method:'POST',body});
+  const voices=await api('/v1/content/voice?q='+encodeURIComponent('合成トラック'),outsiderAuth);
+  assert.equal(voices.status,200);
+  assert.equal(voices.result.items[0].id,syntheticVoice);
+  assert.equal((await api('/v1/content/radio',outsiderAuth)).result.items[0].id,syntheticRadio);
+  const detail=await api('/v1/content/voice/'+syntheticVoice,outsiderAuth);
+  assert.equal(detail.status,200);
+  assert.equal(detail.result.tracks.length,2);
+  const track=detail.result.tracks[1];
+  const grant=await api('/v1/audio/'+track.id+'/grant',outsiderAuth);
+  assert.equal(grant.status,200);
+  const stream=base+grant.result.path;
+  const streamHeaders={authorization:'Bearer '+outsiderAuth.token,'x-app-session':outsiderAuth.session};
+  const seek=await fetch(stream,{headers:{...streamHeaders,range:'bytes=100-299'},signal:timer.timeout(12000)});
+  assert.equal(seek.status,206);
+  assert.equal((await seek.arrayBuffer()).byteLength,200);
+  const run=promisify(execFile);
+  const result=await run(ffmpeg,['-v','error','-nostdin','-progress','pipe:1','-nostats',
+    '-headers','Authorization: '+streamHeaders.authorization+'\r\nX-App-Session: '+streamHeaders['x-app-session']+'\r\n',
+    '-ss','15','-i',stream,'-t','3','-f','null','-'],{timeout:25000,windowsHide:true})
+    .catch(()=>{throw new Error('Authenticated progressive AAC decode or seek failed');});
+  const samples=[...result.stdout.matchAll(/^out_time_us=(\d+)\r?$/gm)];
+  const endTime=Number(samples.at(-1)?.[1]);
+  // FFmpeg versions report the requested duration or the last emitted AAC frame timestamp.
+  const frame=1_024_000_000/track.sampleRate;
+  assert.match(result.stdout,/progress=end/);
+  assert.ok(Math.abs(endTime-3_000_000)<=Math.ceil(frame),'decoded audio duration must be within one AAC frame');
+  assert.equal((await api('/v1/me/recents/'+syntheticVoice,{...outsiderAuth,method:'PUT'})).status,204);
+  assert.ok((await api('/v1/me/recents',outsiderAuth)).result.items.some(item=>item.id===syntheticVoice&&item.kind==='voice'));
+  assert.equal((await api('/v1/me/recents/'+syntheticVoice,{...outsiderAuth,method:'DELETE'})).status,204);
+  globalThis.console.log('Actual Firebase / Workers / D1 / R2 AAC, private HTTP Range and FFmpeg seek passed');
   const album=syntheticAlbum;
   const discoveryPost=withPhoto.result.id;
   const secondFolder=await makeFolder(outsiderAuth,'写真のしおり');

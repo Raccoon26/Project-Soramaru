@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/playback.dart';
+import '../audio/screens.dart' show AudioMiniPlayer;
 import '../community/community.dart';
 import '../community/drafts.dart';
 import '../photos/selection.dart';
@@ -73,6 +75,7 @@ final navigationProvider = Provider<NavigationController>((ref) {
     now: ref.read(navigationClockProvider),
     generation: generation,
     realMembership: member,
+    audio: ref.read(audioPlaybackProvider),
     community: member == null || drafts == null
         ? null
         : Community(member, drafts),
@@ -102,6 +105,7 @@ class NavigationController {
     String? initialExternalLink,
     this.realMembership,
     this.community,
+    this.audio,
   }) {
     final initial = initialExternalLink == null
         ? (realMembership == null ? Screen.feed.pattern : Screen.login.pattern)
@@ -153,6 +157,7 @@ class NavigationController {
       : null;
   final MembershipController? realMembership;
   final Community? community;
+  final AudioPlayback? audio;
   Draft? composing;
   List<String>? choosingTags;
   SelectionRequest? selectingPhotos;
@@ -340,6 +345,8 @@ class NavigationController {
             Screen.user,
             Screen.tagged,
             Screen.folder,
+            Screen.voiceDetail,
+            Screen.player,
             if (community?.hasPhotos == true) ...[Screen.album, Screen.photo],
           ].contains(screen)) {
         return id.length == 36 ? null : Screen.unavailable.pattern;
@@ -514,12 +521,19 @@ class _TabShell extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     resizeToAvoidBottomInset: false,
     body: shell,
-    bottomNavigationBar: CommunityBar(
-      selected: CommunityTab.values[shell.currentIndex],
-      unread: navigation.community == null
-          ? sampleNotices.where((item) => item.unread).length
-          : 0,
-      onSelect: navigation.select,
+    bottomNavigationBar: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (navigation.audio case final audio?)
+          AudioMiniPlayer(navigation, audio),
+        CommunityBar(
+          selected: CommunityTab.values[shell.currentIndex],
+          unread: navigation.community == null
+              ? sampleNotices.where((item) => item.unread).length
+              : 0,
+          onSelect: navigation.select,
+        ),
+      ],
     ),
   );
 }

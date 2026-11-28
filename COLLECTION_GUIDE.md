@@ -7,3 +7,8 @@
 게시물·앨범·사진을 참조로 저장한다. F04에서 재첨부는 현재 승인된 자신의 게시물 사진에 한정한다. 파일 출처 관계는 후속 재첨부에서 유지되며 원본 삭제·숨김·제거 이후 다른 게시물의 사진 보기, 썸네일과 중계를 막는다. 다른 회원과 공식 앨범 사진은 참조 열람만 제공한다. 관련 글은 `quote_album_id`, 공개 컬렉션 회원은 활성·공개 설정·권리 검사를 통과한 데이터로 조회한다. 권리 승인된 서비스 URL이 설정된 뒤 외부 공유를 검증한다.
 
 `GET/POST /v1/collections`, `GET/PATCH/DELETE /v1/collections/:id`, `POST/PATCH /v1/collections/:id/entries`, `GET /v1/members/:id/collections`, `GET /v1/gallery/:id/collectors`를 사용한다.
+
+
+## 음성 저장
+
+C04는 contentId로 기존 폴더에 음성을 담는다. 데이터에는 콘텐츠 ID와 순서만 남기고 음성 원문·토큰·경로를 복제하지 않는다. 접근할 때는 폴더의 소유자와 현재 열람자가 모두 볼 수 있는 항목만 돌려준다.
