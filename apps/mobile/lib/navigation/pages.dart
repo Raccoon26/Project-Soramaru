@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/screens.dart';
 import '../community/comments.dart';
 import '../community/collections.dart';
 import '../community/discovery.dart';
@@ -62,6 +63,7 @@ class NavigationPage extends StatelessWidget {
         initialDraft: n.draft,
         onSaveDraft: (value) => n.draft = value,
       ),
+      Screen.player when n.community != null => AudioPlayerPage(n, id!),
       Screen.player => PlayerPreview(
         initialTrack: id == 'voice-2' ? 1 : 0,
         onBack: n.back,
@@ -87,6 +89,14 @@ class NavigationPage extends StatelessWidget {
         n.open<void>(Destination(screen, resource));
     if (n.community != null) {
       switch (screen) {
+        case Screen.voice:
+          return AudioCatalogPage(n);
+        case Screen.today:
+          return AudioCatalogPage(n, today: true);
+        case Screen.voiceDetail:
+          return AudioDetailsPage(n, id!, key: ValueKey(id));
+        case Screen.playlist || Screen.downloads:
+          return const Center(child: Text('準備中です。'));
         case Screen.gallery when n.community!.hasPhotos:
           return GalleryPage(n);
         case Screen.album when n.community!.hasPhotos:
@@ -251,7 +261,11 @@ class NavigationPage extends StatelessWidget {
           const SectionTitle('コンテンツを探す'),
           AdaptiveTiles(
             children: [
-              _tile(Screen.voice, Icons.headphones, detail: '音声のサンプル'),
+              _tile(
+                Screen.voice,
+                Icons.headphones,
+                detail: n.community == null ? '音声のサンプル' : 'VOICE・RADIO',
+              ),
               _tile(
                 Screen.gallery,
                 Icons.photo_library_outlined,

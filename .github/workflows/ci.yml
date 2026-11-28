@@ -31,6 +31,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check:repo
       - run: npm run lint
+      - run: ffmpeg -version
       - run: npm test
       - run: npm install --prefix .local/sdk/firebase --ignore-scripts --no-audit --no-fund firebase-tools@15.37.0
       - run: npm run test:membership

@@ -55,3 +55,8 @@ DEV-07 통합은 로컬 v9와 테스트 회원을 사용한다. `node --test ser
 ## DEV-08 후속 연결
 
 discover 경로는 기존 Firebase·D1 세션·공통 쓰기 승인과 오류 봉투를 사용한다. 유지 작업은 maintain_discovery 임대에서 태그 샘플·검색 역채움·제한된 정리를 처리한다. DEV-11 공식 갤러리 저장에는 제목 인덱스와 원본 버전 갱신을 함께 사용한다. [검색](SEARCH_GUIDE.md) · [보존](DATA_RETENTION_GUIDE.md)
+
+
+## DEV-09 로컬 서버
+
+FFmpeg가 PATH에 있거나 SORAMARU_FFMPEG로 지정됐는지 확인한다. `npm run db:migrate` 뒤 `node tools/audio-fixtures.mjs`로 인증 작업자가 쓰는 로컬 D1과 R2에 합성을 등록한다. `npm run auth:emulator` 및 `npm run auth:worker`를 별도 작업에서 실행한다. `npm run test:membership`는 별도 임시 Test 데이터를 사용한다. [음성 포맷](AUDIO_FORMAT_GUIDE.md).

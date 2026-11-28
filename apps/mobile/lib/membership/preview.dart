@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/playback.dart';
 import '../community/drafts.dart';
 import '../navigation/navigation_app.dart';
 import '../navigation/session.dart';
@@ -16,9 +17,11 @@ class MembershipPreview extends StatefulWidget {
   State<MembershipPreview> createState() => _MembershipPreviewState();
 }
 
-class _MembershipPreviewState extends State<MembershipPreview> {
+class _MembershipPreviewState extends State<MembershipPreview>
+    with WidgetsBindingObserver {
   MembershipController? _controller;
   DraftRepository? _drafts;
+  AudioPlayback? _audio;
 
   @override
   void initState() {
@@ -38,6 +41,11 @@ class _MembershipPreviewState extends State<MembershipPreview> {
         hasDrafts: (owner) async => (await drafts.list(owner)).isNotEmpty,
       );
       _controller = value;
+      if (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS) {
+        _audio = AudioPlayback(value, drafts);
+        WidgetsBinding.instance.addObserver(this);
+      }
       unawaited(value.restore());
     } on ArgumentError {
       return;
@@ -45,7 +53,16 @@ class _MembershipPreviewState extends State<MembershipPreview> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_audio case final audio? when state == AppLifecycleState.paused) {
+      unawaited(audio.savePosition());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _audio?.dispose();
     _controller?.dispose();
     if (_drafts case final drafts?) unawaited(drafts.close());
     super.dispose();
@@ -62,6 +79,7 @@ class _MembershipPreviewState extends State<MembershipPreview> {
     return ProviderScope(
       overrides: [
         membershipProvider.overrideWithValue(controller),
+        audioPlaybackProvider.overrideWithValue(_audio),
         draftRepositoryProvider.overrideWithValue(_drafts),
         demoSessionProvider.overrideWith(() => EmulatorIdentity(controller)),
       ],

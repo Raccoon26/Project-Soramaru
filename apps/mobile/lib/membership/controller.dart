@@ -271,6 +271,19 @@ class MembershipController extends ChangeNotifier {
     return _call(path, method: method, body: body, headers: headers);
   }
 
+  Future<AudioConnection> audioConnection(String track) {
+    final transport = gateway;
+    if (phase != MemberPhase.active || transport is! AudioGateway) {
+      throw const MembershipFailure('access_denied');
+    }
+    return _authenticated((token, session) async {
+      if (session == null) {
+        throw const MembershipFailure('authentication_required');
+      }
+      return (transport as AudioGateway).audioConnection(track, token, session);
+    });
+  }
+
   Future<bool> hasPendingDrafts() async {
     final owner = memberId;
     return owner != null &&

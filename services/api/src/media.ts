@@ -208,7 +208,7 @@ export class MediaStore {
 
   private async settle(row: Reservation) {
     await this.env.QUARANTINE.delete(keyFor(row.id));
-    if (row.purpose!==null) {
+    if (row.purpose!==null||row.mime==='audio/mp4') {
       await query(this.env.DB,`UPDATE media_reservations SET quarantine_released=1
         WHERE id=? AND state IN ('approved','attached') AND quarantine_released=0`,row.id).run();
     }
@@ -246,7 +246,7 @@ export class MediaStore {
   async cancel(owner: Actor, id: string) {
     const row = await this.status(id,owner.id);
     if (row.state === 'cancelled') return;
-    if (!['reserved','quarantined','deleting',...(row.purpose?['approved','attached']:[])].includes(row.state)) throw new HttpError(409,'conflict');
+    if (!['reserved','quarantined','deleting',...(row.purpose||row.mime==='audio/mp4'?['approved','attached']:[])].includes(row.state)) throw new HttpError(409,'conflict');
     if(!await this.remove(row,'cancelled',this.session)&&(await this.status(id,owner.id)).state!=='cancelled') throw new HttpError(409,'conflict');
   }
 
@@ -255,12 +255,14 @@ export class MediaStore {
     const db = this.env.DB;
     const guard=session?this.guard(3,now):{sql:'1',params:[]};
     await query(db,`UPDATE media_reservations AS r SET state='deleting',updated_at=?1
-      WHERE id=?2 AND ${guard.sql} AND (state IN ('reserved','quarantined') OR (purpose IS NOT NULL AND state IN ('approved','attached')
+      WHERE id=?2 AND ${guard.sql} AND (state IN ('reserved','quarantined') OR ((purpose IS NOT NULL OR mime='audio/mp4') AND state IN ('approved','attached')
       AND NOT EXISTS(SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id WHERE pm.media_id=r.id AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM comment_media cm JOIN comments c ON c.id=cm.comment_id JOIN posts p ON p.id=c.post_id
         WHERE cm.media_id=r.id AND c.state<>'deleted' AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM member_profiles pr WHERE pr.avatar_media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM photo_album_items ai JOIN content_items c ON c.id=ai.album_id WHERE ai.media_id=r.id AND c.state<>'deleted')
+      AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached'))))`,now,row.id,...guard.params).run();
     const current = await query(db,'SELECT state FROM media_reservations WHERE id=?',row.id).first<{state: State}>();
     if (current?.state !== 'deleting') return false;
@@ -302,15 +304,17 @@ export class MediaStore {
     return result.results.length;
   }
 
-  async prunePhotos() {
+  async pruneUnreferenced() {
     const cutoff=this.clock()-172_800_000;
-    const found=await query(this.env.DB,`SELECT r.* FROM media_reservations r WHERE r.purpose IS NOT NULL
+    const found=await query(this.env.DB,`SELECT r.* FROM media_reservations r WHERE (r.purpose IS NOT NULL OR r.mime='audio/mp4')
       AND r.state IN ('approved','attached') AND r.updated_at<=?
       AND NOT EXISTS(SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id WHERE pm.media_id=r.id AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM comment_media cm JOIN comments c ON c.id=cm.comment_id JOIN posts p ON p.id=c.post_id
         WHERE cm.media_id=r.id AND c.state<>'deleted' AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM member_profiles p WHERE p.avatar_media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM photo_album_items ai JOIN content_items c ON c.id=ai.album_id WHERE ai.media_id=r.id AND c.state<>'deleted')
+      AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached'))
       ORDER BY r.updated_at,r.id LIMIT 5`,cutoff).all<Reservation>();
     for(const row of found.results) await this.remove(row,'expired');
@@ -320,7 +324,7 @@ export class MediaStore {
   async verifyApproved(cursor?:string) {
     const rows=(await query(this.env.DB,`SELECT m.id,m.object_key,m.actual_bytes,m.sha256
       FROM media_objects m JOIN media_reservations r ON r.id=m.id
-      WHERE m.id>? AND r.purpose IS NOT NULL AND r.state IN ('approved','attached')
+      WHERE m.id>? AND (r.purpose IS NOT NULL OR r.mime='audio/mp4') AND r.state IN ('approved','attached')
       ORDER BY m.id LIMIT 6`,cursor??'').all<MediaRow>()).results;
     let missing=0;
     for(const row of rows.slice(0,5)) {

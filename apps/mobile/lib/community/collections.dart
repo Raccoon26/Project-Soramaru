@@ -306,7 +306,7 @@ class _FolderContentsState extends State<FolderContents> {
       final album = row['albumId'] as String?;
       final origin = album ?? row['postId'] as String;
       final media = row['photoId'] as String?;
-      final kind = album == null ? 'post' : 'album';
+      final kind = album == null ? 'post' : row['kind'] as String? ?? 'album';
       void open() {
         if (media != null) {
           showPhotoViewer(context, api, [PhotoPointer(kind, origin, media)], 0);
@@ -319,7 +319,7 @@ class _FolderContentsState extends State<FolderContents> {
         title: Text(
           row['label']?.toString().isNotEmpty == true
               ? row['label'] as String
-              : searchLabels[kind]!,
+              : searchLabels[kind] ?? '音声',
         ),
         leading: media == null
             ? Icon(

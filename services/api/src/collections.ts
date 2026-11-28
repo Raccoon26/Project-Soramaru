@@ -6,6 +6,9 @@ import { query } from './platform.ts';
 import { banned } from './community-input.ts';
 import { memberVisible,postPhotoVisible,postVisible,requestTime,viewer,visibilityCte } from './visibility.ts';
 
+import {audioAllowed} from './audio-catalog.ts';
+
+const contentAllowed=(id:string)=>`(${albumAllowed(id)} OR ${audioAllowed(id)})`;
 const maxFolders=40;
 const maxEntries=100;
 const canSeeFolder=`(f.owner_id=${viewer} OR (
@@ -17,6 +20,7 @@ function entryVisible(member=viewer) {
       AND (e.photo_id IS NULL OR EXISTS(SELECT 1 FROM post_media pm JOIN media_reservations r ON r.id=pm.media_id
         WHERE pm.post_id=p.id AND pm.media_id=e.photo_id AND r.state IN ('approved','attached')
         AND ${postPhotoVisible('p.id','pm.media_id',member,requestTime)})))
+    WHEN e.photo_id IS NULL AND ${audioAllowed('e.album_id',member)} THEN 1
     ELSE ${albumAllowed('e.album_id',member)} AND (
        e.photo_id IS NULL OR EXISTS(SELECT 1 FROM photo_album_items pi JOIN media_reservations r ON r.id=pi.media_id
        WHERE pi.album_id=e.album_id AND pi.media_id=e.photo_id AND r.state IN ('approved','attached'))) END)`;
@@ -37,7 +41,7 @@ function title(value:unknown) {
   return value.trim().normalize('NFC');
 }
 
-type Entry={id:string;postId:string|null;albumId:string|null;photoId:string|null;created:number;label:string;attachable:number};
+type Entry={id:string;postId:string|null;albumId:string|null;photoId:string|null;created:number;label:string;kind:string|null;attachable:number};
 
 export class Collections {
   readonly store:CommunityStore;
@@ -78,7 +82,7 @@ export class Collections {
     this.actor,this.now,folder,...this.store.guard,folder,...this.store.guard).first();
     if(!header) throw new HttpError(404,'not_found');
     const rows=(await query(this.db,`${visibleEntries('f.id=?')} SELECT e.id,e.created_at AS created,e.post_id AS postId,e.album_id AS albumId,
-      e.photo_id AS photoId,coalesce(substr(p.body,1,100),c.title) AS label,
+      e.photo_id AS photoId,c.kind,coalesce(substr(p.body,1,100),c.title) AS label,
       (e.photo_id IS NOT NULL AND p.author_id=${viewer} AND e.owner_id=${viewer}) AS attachable
       FROM eligible e
       LEFT JOIN posts p ON p.id=e.post_id LEFT JOIN content_items c ON c.id=e.album_id
@@ -124,9 +128,12 @@ export class Collections {
   }
 
   async add(folder:string,body:Record<string,unknown>) {
-    if(Object.keys(body).some(k=>!['postId','albumId','photoId'].includes(k))) throw new HttpError(400,'invalid_request');
+    if(Object.keys(body).some(k=>!['postId','albumId','contentId','photoId'].includes(k))) throw new HttpError(400,'invalid_request');
     const post=body.postId===undefined?null:requiredId(body.postId);
-    const album=body.albumId===undefined?null:requiredId(body.albumId);
+    if(body.albumId!==undefined&&body.contentId!==undefined) throw new HttpError(400,'invalid_request');
+    const content=body.contentId??body.albumId;
+    const album=content===undefined?null:requiredId(content);
+    if(body.contentId!==undefined&&body.photoId!==undefined) throw new HttpError(400,'invalid_request');
     const photo=body.photoId===undefined?null:requiredId(body.photoId);
     if((post===null)===(album===null)) throw new HttpError(400,'invalid_request');
     const [insert,selected]=await this.db.batch([
@@ -205,10 +212,10 @@ export class Collections {
     const raw=params.get('cursor');
     const position=raw?await openCursor(this.key,raw,scope,this.now):null;
     const cutoff=position?.cutoff??this.now;
-    const rows=(await query(this.db,`${visibilityCte} SELECT r.album_id AS id,r.seen_at AS created,ci.title AS label,
+    const rows=(await query(this.db,`${visibilityCte} SELECT r.album_id AS id,r.seen_at AS created,ci.title AS label,ci.kind,
       (SELECT pi.media_id FROM photo_album_items pi WHERE pi.album_id=ci.id ORDER BY pi.position LIMIT 1) AS coverId
       FROM recent_albums r JOIN content_items ci ON ci.id=r.album_id WHERE r.owner_id=? AND r.seen_at<=?
-      AND ${albumAllowed('r.album_id')} AND ${actorGuard} ${position?'AND (r.seen_at,r.album_id)<(?,?)':''}
+      AND ${contentAllowed('r.album_id')} AND ${actorGuard} ${position?'AND (r.seen_at,r.album_id)<(?,?)':''}
       ORDER BY r.seen_at DESC,r.album_id DESC LIMIT ?`,this.actor,this.now,this.actor,cutoff,...this.store.guard,
     ...(position?[position.created,position.id]:[]),limit+1).all<{id:string;created:number;label:string;coverId:string|null}>()).results;
     const items=rows.slice(0,limit);
@@ -221,10 +228,10 @@ export class Collections {
   async recordRecent(id:string) {
     await this.db.batch([
       query(this.db,`${visibilityCte} INSERT INTO recent_albums(owner_id,album_id,seen_at)
-        SELECT ?,?,? WHERE ${albumAllowed('?')} AND ${actorGuard}
+        SELECT ?,?,? WHERE ${contentAllowed('?4')} AND ${actorGuard}
         ON CONFLICT(owner_id,album_id) DO UPDATE SET seen_at=excluded.seen_at
         WHERE excluded.seen_at-recent_albums.seen_at>=300000`,
-      this.actor,this.now,this.actor,id,this.now,id,...this.store.guard),
+      this.actor,this.now,this.actor,id,this.now,...this.store.guard),
       query(this.db,`DELETE FROM recent_albums WHERE changes()=1 AND owner_id=? AND album_id IN (
         SELECT album_id FROM recent_albums WHERE owner_id=? ORDER BY seen_at DESC,album_id DESC LIMIT 1 OFFSET 100)`,
       this.actor,this.actor),

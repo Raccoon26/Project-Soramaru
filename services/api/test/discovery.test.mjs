@@ -36,7 +36,7 @@ async function withDb(action) {
       query(db,"INSERT INTO members(id,auth_uid,member_no,state,joined_at,updated_at) VALUES (?,NULL,'LOCALOLD08','active',0,0)",legacy),
       query(db,"INSERT INTO member_profiles(member_id,nickname,updated_at,configured_at) VALUES (?,'柊の記録',0,0)",legacy),
     ]);
-    assert.equal(await migrate(db,files),11);
+    assert.equal(await migrate(db,files),12);
     assert.equal((await query(db,'PRAGMA foreign_key_check').all()).results.length,0);
     const signing=await cursorKey(crypt.getRandomValues(new Uint8Array(32)));
     const manager=new MembershipStore(db,clock,signing);

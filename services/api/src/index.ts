@@ -18,12 +18,13 @@ import { observeDatabase } from './membership-metrics.ts';
 import { communityTarget,handleCommunity } from './community-api.ts';
 
 import { handlePhoto,photoTarget } from './photo-api.ts';
+import { audioTarget,handleAudio } from './audio-api.ts';
 import { discoveryTarget,handleDiscovery } from './discovery-api.ts';
 import { refreshPopular } from './discovery.ts';
 import { pruneDiscoveryData } from './discovery-retention.ts';
 import { backfillSearch,type SearchKind } from './search-index.ts';
 
-type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'photo' | 'membership' | 'unknown';
+type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'audio' | 'photo' | 'membership' | 'unknown';
 interface Event {
   requestId: string;
   operation: Operation;
@@ -75,13 +76,14 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
     const community=membership?communityTarget(url.pathname):null;
     const photo=membership?photoTarget(url.pathname):null;
     const discovery=membership?discoveryTarget(url.pathname):null;
-    const route=discovery??target??community??photo;
+    const audio=membership?audioTarget(url.pathname):null;
+    const route=audio??discovery??target??community??photo;
     if (route&&membership) {
-      operation=discovery?'discovery':photo?'photo':community?'community':'membership';
+      operation=audio?'audio':discovery?'discovery':photo?'photo':community?'community':'membership';
       if (!route.methods.split(', ').includes(request.method)) {
         return send(failure(new HttpError(405,'method_not_allowed'),id,route.methods));
       }
-      if ((url.search&&!community&&!photo&&!discovery)||(['GET','DELETE'].includes(request.method)&&request.body!==null)) {
+      if ((url.search&&!community&&!photo&&!discovery&&!audio)||(['GET','DELETE'].includes(request.method)&&request.body!==null)) {
         return send(failure(new HttpError(400,'invalid_request'),id));
       }
       const now=clock();
@@ -92,7 +94,7 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
           const observed=observeDatabase(env.DB,value=>meta.push(value));
           const activeEnv={...env,DB:observed};
           const scope=network()??'unattributed';
-          const result=discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
+          const result=audio?await handleAudio(request,url,audio,activeEnv,membership,now,readReservations,scope):discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
             ? await handleCommunity(request,url,community,activeEnv,membership,now,readReservations,scope)
             : await handleMembership(request,target!,activeEnv,membership,now,readReservations,scope);
           if(result instanceof Response) {
@@ -189,7 +191,7 @@ export default {
       if(!pending) await enqueue(env.DB,'reconcile_media','media-scan:'+window,{},now).run();
     }
     await runJobs(env.DB,{
-      expire_uploads:async () => { await store.expire(); if(normal) await store.prunePhotos(); },
+      expire_uploads:async () => { await store.expire(); if(normal) await store.pruneUnreferenced(); },
       ...(normal?{maintain_discovery:async (payload:unknown)=>{
         const hour=(payload as {hour:number}).hour;
         const kinds:SearchKind[]=['post','member','tag','album'];

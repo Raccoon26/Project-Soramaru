@@ -103,11 +103,13 @@ class OsDraftKeys implements DraftKeys {
 class DraftDatabase extends GeneratedDatabase {
   DraftDatabase(super.executor);
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
   @override
   Iterable<TableInfo> get allTables => const [];
   static const createSearchHistory =
       'CREATE TABLE search_history(owner TEXT NOT NULL,id TEXT NOT NULL,seen INTEGER NOT NULL,blob BLOB NOT NULL,PRIMARY KEY(owner,id))';
+  static const createPlayback =
+      'CREATE TABLE playback_positions(owner TEXT NOT NULL,id TEXT NOT NULL,updated INTEGER NOT NULL,blob BLOB NOT NULL,PRIMARY KEY(owner,id))';
   static const createPhotos =
       'CREATE TABLE draft_photos(owner TEXT NOT NULL,draft TEXT NOT NULL,id TEXT NOT NULL,blob BLOB NOT NULL,PRIMARY KEY(owner,id))';
   @override
@@ -118,6 +120,7 @@ class DraftDatabase extends GeneratedDatabase {
       );
       await customStatement(createPhotos);
       await customStatement(createSearchHistory);
+      await customStatement(createPlayback);
     },
     onUpgrade: (_, from, to) async {
       if (from == 1) {
@@ -125,9 +128,10 @@ class DraftDatabase extends GeneratedDatabase {
           'ALTER TABLE drafts ADD COLUMN updated INTEGER NOT NULL DEFAULT 0',
         );
       }
-      if (from < 1 || from > 3) throw StateError('Unknown drafts schema');
+      if (from < 1 || from > 4) throw StateError('Unknown drafts schema');
       if (from < 3) await customStatement(createPhotos);
-      await customStatement(createSearchHistory);
+      if (from < 4) await customStatement(createSearchHistory);
+      await customStatement(createPlayback);
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA secure_delete=ON');
@@ -386,11 +390,96 @@ class DraftRepository {
     ),
   );
 
+  Future<String> _positionId(SecretKey key, String track, int version) async {
+    final mac = await Hmac.sha256().calculateMac(
+      utf8.encode('audio:$track:$version'),
+      secretKey: key,
+    );
+    return base64UrlEncode(mac.bytes);
+  }
+
+  Future<int> audioPosition(String owner, String track, int version) =>
+      _serial(() async {
+        final raw = await keys.read(owner);
+        if (raw == null) return 0;
+        final key = SecretKey(base64Decode(raw));
+        final id = await _positionId(key, track, version);
+        final row = await database
+            .customSelect(
+              'SELECT blob FROM playback_positions WHERE owner=? AND id=?',
+              variables: [Variable(owner), Variable(id)],
+            )
+            .getSingleOrNull();
+        if (row == null) return 0;
+        try {
+          final box = SecretBox.fromConcatenation(
+            row.read<Uint8List>('blob'),
+            nonceLength: 12,
+            macLength: 16,
+          );
+          final plain = await _cipher.decrypt(
+            box,
+            secretKey: key,
+            aad: utf8.encode('audio:$owner:$id'),
+          );
+          return int.tryParse(utf8.decode(plain)) ?? 0;
+        } on SecretBoxAuthenticationError {
+          return 0;
+        }
+      });
+
+  Future<void> saveAudioPosition(
+    String owner,
+    String track,
+    int version,
+    int value,
+  ) => _serial(() async {
+    var raw = await keys.read(owner);
+    if (raw == null && value <= 0) return;
+    if (raw == null) {
+      raw = base64Encode(await (await _cipher.newSecretKey()).extractBytes());
+      await keys.write(owner, raw);
+    }
+    final key = SecretKey(base64Decode(raw));
+    final id = await _positionId(key, track, version);
+    if (value <= 0) {
+      await database.customStatement(
+        'DELETE FROM playback_positions WHERE owner=? AND id=?',
+        [owner, id],
+      );
+      return;
+    }
+    final box = await _cipher.encrypt(
+      utf8.encode('$value'),
+      secretKey: key,
+      aad: utf8.encode('audio:$owner:$id'),
+    );
+    await database.transaction(() async {
+      await database.customStatement(
+        'INSERT INTO playback_positions VALUES (?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET updated=excluded.updated,blob=excluded.blob',
+        [
+          owner,
+          id,
+          DateTime.now().millisecondsSinceEpoch,
+          Uint8List.fromList(box.concatenation()),
+        ],
+      );
+      await database.customStatement(
+        'DELETE FROM playback_positions WHERE owner=? AND id IN (SELECT id FROM playback_positions WHERE owner=? ORDER BY updated DESC,id DESC LIMIT -1 OFFSET 100)',
+        [owner, owner],
+      );
+    });
+  });
+
   Future<void> purge(String owner) => _serial(() async {
     await database.customStatement('DELETE FROM search_history WHERE owner=?', [
       owner,
     ]);
     await keys.remove(owner);
+    await database.customStatement(
+      'DELETE FROM playback_positions WHERE owner=?',
+      [owner],
+    );
     await database.customStatement('DELETE FROM draft_photos WHERE owner=?', [
       owner,
     ]);
