@@ -212,7 +212,12 @@ try {
     '-headers','Authorization: '+streamHeaders.authorization+'\r\nX-App-Session: '+streamHeaders['x-app-session']+'\r\n',
     '-ss','15','-i',stream,'-t','3','-f','null','-'],{timeout:25000,windowsHide:true})
     .catch(()=>{throw new Error('Authenticated progressive AAC decode or seek failed');});
-  assert.match(result.stdout,/out_time_us=3000000/);
+  const samples=[...result.stdout.matchAll(/^out_time_us=(\d+)\r?$/gm)];
+  const endTime=Number(samples.at(-1)?.[1]);
+  // FFmpeg versions report the requested duration or the last emitted AAC frame timestamp.
+  const frame=1_024_000_000/track.sampleRate;
+  assert.match(result.stdout,/progress=end/);
+  assert.ok(Math.abs(endTime-3_000_000)<=Math.ceil(frame),'decoded audio duration must be within one AAC frame');
   assert.equal((await api('/v1/me/recents/'+syntheticVoice,{...outsiderAuth,method:'PUT'})).status,204);
   assert.ok((await api('/v1/me/recents',outsiderAuth)).result.items.some(item=>item.id===syntheticVoice&&item.kind==='voice'));
   assert.equal((await api('/v1/me/recents/'+syntheticVoice,{...outsiderAuth,method:'DELETE'})).status,204);
