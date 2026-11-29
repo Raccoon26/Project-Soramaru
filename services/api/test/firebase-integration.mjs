@@ -3,7 +3,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {ffmpeg,seedAudio,syntheticVoice,syntheticRadio} from '../../../tools/audio-fixtures.mjs';
 import { syntheticJpeg,seedPhotos,syntheticAlbum } from '../../../tools/photo-fixtures.mjs';
-import { digest } from '../src/platform.ts';
+import { digest,query } from '../src/platform.ts';
 import process from 'node:process';
 import { URL,fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -45,6 +45,7 @@ try {
   const env={DB,APP_ENV:'test',PRIVATE_MEDIA:await dbServer.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await dbServer.getR2Bucket('QUARANTINE')};
   await seedPhotos(env);
   await seedAudio(env);
+  await query(DB,'UPDATE audio_catalog SET download_allowed=1 WHERE content_id=?',syntheticVoice).run();
 }
 finally { await dbServer.dispose(); }
 process.env.SORAMARU_RUNTIME='test';
@@ -200,6 +201,28 @@ try {
   assert.equal(detail.status,200);
   assert.equal(detail.result.tracks.length,2);
   const track=detail.result.tracks[1];
+  const download=await api('/v1/audio/'+track.id+'/download-grant',{...outsiderAuth,method:'POST',body:{install:random()}});
+  assert.equal(download.status,200);
+  const signed=download.result.items[0];
+  const envelope=globalThis.Buffer.from(signed.payload,'base64url');
+  const claims=JSON.parse(envelope.toString());
+  const verifyKey=await globalThis.crypto.subtle.importKey('raw',globalThis.Buffer.from(download.result.publicKey,'base64url'),{name:'Ed25519'},false,['verify']);
+  assert.equal(await globalThis.crypto.subtle.verify('Ed25519',verifyKey,globalThis.Buffer.from(signed.signature,'base64url'),envelope),true);
+  assert.equal(claims.trackId,track.id);
+  assert.equal(claims.member,outsiderIssue.result.profile.id);
+  assert.ok(claims.expiresAt-download.result.serverTime<=72*3600000);
+  const downloaded=await fetch(base+signed.path,{headers:{authorization:'Bearer '+outsiderAuth.token,
+    'x-app-session':outsiderAuth.session,range:'bytes=260-', 'if-range':'"'+claims.sha256+'"'},signal:timer.timeout(12000)});
+  assert.equal(downloaded.status,206);
+  assert.equal((await downloaded.arrayBuffer()).byteLength,claims.bytes-260);
+  const playlist=globalThis.crypto.randomUUID();
+  assert.equal((await api('/v1/playlists',{...outsiderAuth,method:'POST',body:{id:playlist,title:'合成リスト'}})).status,201);
+  assert.equal((await api('/v1/playlists/'+playlist+'/tracks',{...outsiderAuth,method:'PATCH',
+    headers:{'if-match':'"1"'},body:{trackIds:[track.id]}})).status,200);
+  assert.equal((await api('/v1/playlists/'+playlist,auth)).status,404);
+  const listed=await api('/v1/playlists/'+playlist,outsiderAuth);
+  assert.equal(listed.result.tracks[0].id,track.id);
+  globalThis.console.log('DEV-10 signed download, real R2 resume and playlist ownership verified');
   const grant=await api('/v1/audio/'+track.id+'/grant',outsiderAuth);
   assert.equal(grant.status,200);
   const stream=base+grant.result.path;

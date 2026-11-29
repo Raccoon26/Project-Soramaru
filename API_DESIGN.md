@@ -96,3 +96,8 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 | GET /v1/me/recents | 최근 앨범과 음성의 kind를 함께 반환 |
 
 토큰·객체 키·서명은 응답에 넣지 않는다. 파일 크기와 SHA는 R2의 승인 메타데이터와 대조한다. [Range 계약](AUDIO_STREAMING_GUIDE.md).
+
+
+## DEV-10 API
+
+`POST /v1/audio/:trackId/download-grant`, `GET/HEAD /v1/audio/:trackId/download`, `POST /v1/audio/download-rights/renew`를 추가했다. 인증은 기존 Firebase 및 앱 세션으로 확인한다. 플레이리스트는 `GET/POST /v1/playlists`, `GET/PATCH/DELETE /v1/playlists/:id`, `POST/PATCH /v1/playlists/:id/tracks`를 사용한다. [다운로드](AUDIO_DOWNLOAD_GUIDE.md) · [플레이리스트](PLAYLIST_GUIDE.md).

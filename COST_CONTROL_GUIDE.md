@@ -114,3 +114,8 @@
 ## 음성 운영 스위치
 
 media_grants_enabled는 발급 확인과 새 음성 본문 연결에 직접 적용된다. maintenance_mode는 새 카탈로그 및 스트림을 차단한다. 음성 검색은 search_enabled와 bulk 예산을 사용한다. 재생 요청은 공유 예약을 4개 묶음으로 소진하며 각 요청은 최신 플래그·세션·권리를 확인한다. 이미 전송된 바이트의 제한은 [스트리밍 안내](AUDIO_STREAMING_GUIDE.md)를 따른다.
+
+
+## 다운로드 제어
+
+다운로드 API는 downloads_enabled 및 media_grants_enabled를 적용한다. Range도 R2 Class B를 사용한다. 콘텐츠 수와 요청 속도를 제한하며 신고·계정의 필수 예산과 분리한다. 발급된 권리의 오프라인 동작은 임대 시한을 따른다.

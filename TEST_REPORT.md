@@ -199,6 +199,23 @@ Firebase CLI의 직접 패키지 항목은 firebase-tools다. 간접 항목은 @
 
 AndroidX Media3 1.4.1의 주요 Maven 아티팩트 7개는 OSV 조회에서 보고된 advisory가 없었다. 플러그인 문서와 잠금 패키지로 버전·MIT/Apache-2.0 라이선스를 확인했다. 최신 OS 디코더, 네이티브 동작과 서드파티 검증의 범위는 출시 전 다시 확인한다.
 
+## DEV-10 다운로드·플레이리스트 검증
+
+| 범위 | 로컬 증거 |
+|---|---|
+| 실제 Firebase·Workers·D1·R2 | 합성 회원의 인증, Ed25519 권리 검증, R2 Range의 206, 수정 가능한 비공개 플레이리스트와 타 회원 접근 거부를 확인했다. 기존 서비스 통합도 함께 재실행했다. |
+| 실제 Flutter 연동 | 합성 회원 A로 로그인해 732,556바이트인 60초 트랙의 첫 암호화 청크 이후 연결을 닫았다. 206 재개에서 262,144바이트를 다시 받지 않았다. 두 실제 R2 트랙을 플레이리스트에 추가한 뒤 Flutter 컨트롤러를 재생성해 네트워크 실패 조건에서 복원했다. 로컬 복호화 구간을 FFmpeg로 순차 디코딩하고, 60초 트랙의 15초 탐색을 10회 확인했다. 온라인 갱신, 로그아웃 때 파일과 사용량 제거, 합성 회원 B의 격리를 검증했다. |
+| Flutter 및 Drift | 일반 Flutter 시험 195건 통과, 별도 실행되는 실연결 항목 2건은 일반 실행에서 건너뛴다. AES-GCM 태그 변조, 청크 재개와 해시, 설치·시각·서명 검증, Drift v5→v6 위치 정보 보존을 검사한다. C06·C07은 320/390/430/768dp와 100/130/200% 조합, 기존 Golden을 실행했다. |
+| API·D1·백업 | API 63건 통과(신규 3건). 새 D1 및 기존 체크섬 재실행, 실패 롤백, v12→v13 음원 보존을 검증했다. 이력 장부와 가상 테이블을 포함한 62개 논리 테이블 중 플레이리스트용 두 개가 신규다. 합성 데이터 암호화 백업을 별도 로컬 D1에 열어 스키마·행 내용 비교와 삭제 저널을 확인했다. |
+| 저장 및 요청 사용량 | R2 사본을 늘리지 않는다. 성공한 예시에서 권리 갱신 묶음은 D1 137 읽기·7 쓰기였고, 이어진 206은 35 읽기·0 쓰기였다. 다운로드 뒤 로컬 반복 디코딩은 온라인 음성 본문 요청 0건이다. [모델](AUDIO_COST_MODEL.md) |
+| 공개 기록과 의존성 | 기존 공개 브랜치·태그·PR 이력에서 보호 자료와 비밀이 발견되지 않았다. 참조 54개 SHA-256 일치, 전체 125개 요구사항 추적 확인, npm 프로젝트 0건 및 Pub 잠금 항목 111개 OSV 결과 0건. 기존 개발 전용 Firebase CLI 15.37.0의 중간 등급 14건은 남아 있다. `crypto` 3.0.8은 기존 잠금에 포함됐던 BSD-3-Clause 패키지다. |
+| 빌드·출시 정책 | Flutter 번들 및 ARM64 디버그 APK(165,141,492바이트), APK Signature Scheme v2, ARM64 릴리스 빌드 성공. 릴리스의 백업과 기본 평문 HTTP는 꺼져 있고, 앱 내부 디코더용 127.0.0.1 한 주소의 예외를 확인했다. 디버그 바이너리의 개발 인증 표지 5개는 릴리스 AOT에 없었다. |
+| 출시 전 검증 | Windows에서 Android 실기기는 감지되지 않았고 가속 드라이버가 없는 소프트웨어 AVD는 adb offline 상태였다. iOS 빌드와 두 플랫폼의 네이티브 출력, 잠금 화면·이어폰·실제 네트워크 전환·기기 재부팅·배터리와 운영 CPU·청구량, 실제 콘텐츠 권리 승인을 출시 조건으로 유지한다. |
+
+재현에 `npm run lint`, `npm test`, `npm run test:membership`, `npm run build:api`, `npm run check:repo`를 사용한다. 별도 Flutter 실제 연동은 [로컬 시작 절차](AUDIO_DOWNLOAD_GUIDE.md)를 따른다. `CAPTURE_DEV10=true`로 합성 프리뷰를 `.local/dev-10-preview/`에 기록하며, `SORAMARU_PREVIEW_JP_FONT`로 로컬 전체 일본어 글꼴을 지정할 수 있다.
+
+중단 중 로컬 재생 연결을 닫을 때 비동기 예외가 발생하던 문제를 고쳤다. 용량 승인 단계는 기존 대기열의 미수신 파일을 함께 계산하고 동시 요청을 순차 처리한다. Android 출시 Lint가 요구하는 `includeSubdomains=false`를 네트워크 정책에 명시했고, iOS 평문 예외는 앱 내부 디코더가 사용하는 `127.0.0.1`을 지정했다. [Apple ATS](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking) · [Android 네트워크 설정](https://developer.android.com/privacy-and-security/security-config).
+
 
 동일한 ARM64 디버그 옵션과 클린 소스로 비교한 APK 크기는 DEV-08 105,097,126바이트, DEV-09 109,142,306바이트다. 4,045,180바이트(3.85%) 증가했다. 기존 작업 디렉터리의 증분 APK에는 빌드 갱신 공간이 남아 클린 비교에서 제외했다. PR 최초 API 작업은 러너에 FFmpeg 실행 파일이 없어 테스트 시작 전에 종료됐다. CI는 Ubuntu 공식 패키지로 FFmpeg를 설치한다.
 

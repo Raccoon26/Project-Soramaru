@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import ImageIO
+import Network
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -13,6 +14,18 @@ import ImageIO
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let network = NWPathMonitor()
+    network.start(queue: DispatchQueue(label: "dev.soramaru.offline"))
+    let offline = FlutterMethodChannel(
+      name: "dev.soramaru/offline",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    offline.setMethodCallHandler { call, result in
+      guard call.method == "status" else { result(FlutterMethodNotImplemented); return }
+      let home = URL(fileURLWithPath: NSHomeDirectory())
+      let capacity = try? home.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
+      result(["wifi": network.currentPath.usesInterfaceType(.wifi), "available": capacity ?? 0])
+    }
     let photos = FlutterMethodChannel(
       name: "dev.soramaru/photos",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

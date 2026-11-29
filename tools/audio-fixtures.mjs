@@ -119,6 +119,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
       await migrate(DB);
       await seedAudio({APP_ENV:'local',DB,PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),
         QUARANTINE:await runtime.getR2Bucket('QUARANTINE')});
+      if(process.argv[2]==='download') {
+        await query(DB,"UPDATE audio_catalog SET download_allowed=1 WHERE content_id=? AND rights_state='synthetic'",syntheticVoice).run();
+      }
       globalThis.console.log('Local synthetic VOICE and RADIO ready');
     } finally {await runtime.dispose();}
   }

@@ -8,8 +8,8 @@ import {memberVisible,officialKind,requestTime,viewer,visibilityCte} from './vis
 export type AudioKind='voice'|'radio'|'word';
 const join=`FROM content_items c JOIN audio_catalog a ON a.content_id=c.id
   JOIN official_identities o ON o.id=a.identity_id AND o.member_id=c.publisher_id`;
-const visible=(member=viewer)=>`c.kind IN ('voice','radio','word') AND c.state='approved' AND c.visibility='members'
-  AND c.publish_at<=${requestTime} AND a.rights_state IN ('approved','synthetic') AND a.stream_allowed=1
+const visible=(member=viewer,mode:'stream'|'download'='stream')=>`c.kind IN ('voice','radio','word') AND c.state='approved' AND c.visibility='members'
+  AND c.publish_at<=${requestTime} AND a.rights_state IN ('approved','synthetic') AND a.${mode}_allowed=1
   AND (a.rights_expires_at IS NULL OR a.rights_expires_at>${requestTime})
   AND ${memberVisible('c.publisher_id',member)}
   AND ${officialKind('c.publisher_id','o.active',requestTime)}<>'member'`;
@@ -36,7 +36,7 @@ interface Item {id:string;kind:AudioKind;title:string;publishedAt:number;version
   officialIdentityId:string;downloadAllowed:number;coverId:string|null;durationMs:number|null}
 interface Track {id:string;title:string;position:number;durationMs:number;sampleRate:number;channels:number;bitrateKbps:number;
   mime:string;bytes:number;version:number}
-export interface TrackObject extends Track {contentId:string;objectKey:string;sha256:string}
+export interface TrackObject extends Track {contentId:string;objectKey:string;sha256:string;mediaId:string;rightsExpiresAt:number|null;downloadAllowed:number}
 
 export class AudioCatalog {
   readonly db:Database;
@@ -84,10 +84,16 @@ export class AudioCatalog {
     return {...item,tracks};
   }
 
-  async track(id:string) {
-    const row=await query(this.db,`${visibilityCte} SELECT ${trackFields},c.id AS contentId,
-      m.object_key AS objectKey,m.sha256 ${join} JOIN audio_tracks t ON t.content_id=c.id
-      ${trackJoin} WHERE t.id=? AND ${visible()}`,this.actor,this.now,id).first<TrackObject>();
+  async tracks(ids:readonly string[],mode:'stream'|'download') {
+    if(!ids.length) return [];
+    return (await query(this.db,`${visibilityCte} SELECT ${trackFields},c.id AS contentId,a.rights_expires_at AS rightsExpiresAt,
+      a.download_allowed AS downloadAllowed,m.id AS mediaId,m.object_key AS objectKey,m.sha256 ${join} JOIN audio_tracks t ON t.content_id=c.id
+      ${trackJoin} WHERE t.id IN (SELECT value FROM json_each(?)) AND ${visible(viewer,mode)}`,
+      this.actor,this.now,JSON.stringify(ids)).all<TrackObject>()).results;
+  }
+
+  async track(id:string,mode:'stream'|'download'='stream') {
+    const [row]=await this.tracks([id],mode);
     if(!row) throw new HttpError(404,'not_found');
     return row;
   }

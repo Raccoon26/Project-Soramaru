@@ -68,13 +68,22 @@ class MembershipController extends ChangeNotifier {
     this.gateway,
     this.vault, {
     this.purgeDrafts,
+    this.purgeDownloads,
     this.hasDrafts,
   });
   final MembershipGateway gateway;
   final CredentialVault vault;
   final Future<void> Function(String)? purgeDrafts;
+  final Future<void> Function(String)? purgeDownloads;
   final Future<bool> Function(String)? hasDrafts;
-  String? _owner;
+  String? _owner, _offlineSession;
+  bool _offlineEligible = false;
+  String? get offlineOwner =>
+      phase == MemberPhase.active ||
+          phase == MemberPhase.offline && _offlineEligible
+      ? _owner
+      : null;
+  String? get offlineSessionId => offlineOwner == null ? null : _offlineSession;
   String? get memberId => profile?['id'] as String?;
   MemberPhase phase = MemberPhase.starting;
   Json? snapshot;
@@ -111,6 +120,7 @@ class MembershipController extends ChangeNotifier {
       'refresh': _refreshSecret,
       'session': _session,
       'owner': _owner,
+      'offlineSession': _offlineSession,
     });
     _storageQueue = _storageQueue.catchError((Object _) {}).then((_) {
       _requireEpoch(epoch);
@@ -122,6 +132,8 @@ class MembershipController extends ChangeNotifier {
   void _assign(Json response) {
     snapshot = response;
     _owner = memberId ?? _owner;
+    _offlineSession = sessionId ?? _offlineSession;
+    _offlineEligible = false;
     phase = switch (response['phase']) {
       'unverified' => MemberPhase.unverified,
       'terms_required' => MemberPhase.terms,
@@ -183,6 +195,7 @@ class MembershipController extends ChangeNotifier {
         _refreshSecret = parsed['refresh'] as String;
         _session = parsed['session'] as String;
         _owner = parsed['owner'] as String?;
+        _offlineSession = parsed['offlineSession'] as String?;
       }
       await refreshStatus();
     } on FormatException {
@@ -199,12 +212,14 @@ class MembershipController extends ChangeNotifier {
               : MemberPhase.deleting,
         );
       } else {
+        _offlineEligible = error.status == 0;
         phase = MemberPhase.offline;
         snapshot = null;
         _notify();
       }
     } on Exception {
       if (epoch == _epoch) {
+        _offlineEligible = false;
         phase = MemberPhase.offline;
         _notify();
       }
@@ -217,14 +232,21 @@ class MembershipController extends ChangeNotifier {
     bool signup = false,
   }) async {
     final epoch = ++_epoch;
+    final previous = _owner;
     _nonce = _random();
     _owner = null;
+    _offlineSession = null;
+    _offlineEligible = false;
     _session = null;
     snapshot = null;
     _tokens = null;
     _refreshSecret = null;
     _devices.clear();
+    phase = MemberPhase.signedOut;
+    _notify();
     await _erase();
+    if (previous != null) await purgeDownloads?.call(previous);
+    _requireEpoch(epoch);
     final tokens = await gateway.signIn(email, password, signup: signup);
     _requireEpoch(epoch);
     _tokens = tokens;
@@ -255,6 +277,7 @@ class MembershipController extends ChangeNotifier {
     if (session is! String) throw const MembershipFailure('unavailable');
     _session = session;
     _owner = (issued['profile'] as Json?)?['id'] as String?;
+    _offlineSession = (issued['session'] as Json?)?['id'] as String?;
     await _persist(epoch);
     _assign(Map<String, Object?>.of(issued)..remove('sessionToken'));
   }
@@ -271,7 +294,10 @@ class MembershipController extends ChangeNotifier {
     return _call(path, method: method, body: body, headers: headers);
   }
 
-  Future<AudioConnection> audioConnection(String track) {
+  Future<AudioConnection> audioConnection(
+    String track, {
+    bool download = false,
+  }) {
     final transport = gateway;
     if (phase != MemberPhase.active || transport is! AudioGateway) {
       throw const MembershipFailure('access_denied');
@@ -280,7 +306,12 @@ class MembershipController extends ChangeNotifier {
       if (session == null) {
         throw const MembershipFailure('authentication_required');
       }
-      return (transport as AudioGateway).audioConnection(track, token, session);
+      return (transport as AudioGateway).audioConnection(
+        track,
+        token,
+        session,
+        download: download,
+      );
     });
   }
 
@@ -471,6 +502,8 @@ class MembershipController extends ChangeNotifier {
     _epoch++;
     final owner = _owner;
     _owner = null;
+    _offlineSession = null;
+    _offlineEligible = false;
     _tokens = null;
     _session = null;
     _refreshSecret = null;
@@ -482,6 +515,7 @@ class MembershipController extends ChangeNotifier {
     try {
       await _erase();
     } finally {
+      if (owner != null) await purgeDownloads?.call(owner);
       if (owner != null &&
           [
             MemberPhase.expired,
