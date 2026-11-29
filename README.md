@@ -109,3 +109,7 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-10
 
 [다운로드](AUDIO_DOWNLOAD_GUIDE.md) · [오프라인 재생](OFFLINE_PLAYBACK_GUIDE.md) · [플레이리스트](PLAYLIST_GUIDE.md) · [용량](LOCAL_STORAGE_GUIDE.md). `node tools/model-downloads.mjs`로 다운로드와 반복 스트리밍의 사용량을 비교한다.
+
+## DEV-11 공식 발행
+
+공식 발행과 안내는 [사용자 안내](ARTIST_PUBLISHING_GUIDE.md), [개발 계약](OFFICIAL_CONTENT_GUIDE.md), [비용](OFFICIAL_STORAGE_BUDGET_GUIDE.md)에 기록한다. `DEV11_LOCAL=true` Flutter 통합은 localhost 전용 도구 및 합성 회원을 사용한다.

@@ -12,10 +12,10 @@ const expectedTables = ['schema_migrations',
   'member_numbers','members','member_profiles','terms_acceptances','member_sessions','role_grants',
   'official_identities','staff_credentials','staff_challenges','deletion_requests',
   'posts','comments','tags','post_tags','blocks','reactions','badge_catalog','badge_awards','applied_badges',
-  'media_capacity','media_owner_capacity','media_reservations','media_objects','post_media','content_items',
+  'content_operator_grants','official_operator_scopes','official_publications','official_media_pool','media_capacity','media_owner_capacity','media_reservations','media_objects','post_media','content_items',
   'usage_windows','feature_flags','rate_limits','scheduled_jobs','outbox','idempotency_keys','audit_events',
-  'notifications','notification_reads','policy_acceptances','content_operator_grants','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
-  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks'];
+  'notifications','notification_reads','policy_acceptances','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
+  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks','official_audio_inspections','official_track_order','official_publication_audit','official_link_approvals'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 
@@ -95,7 +95,7 @@ export async function restore(db,envelope,key,journal) {
     (!statement.startsWith('CREATE TABLE community_reports(')||statement.includes("'member','comment'")));
   const alter=sql.filter(statement=>/^ALTER TABLE /.test(statement)&&!/^ALTER TABLE community_reports RENAME TO /.test(statement));
   const virtual = sql.filter(statement => /^CREATE VIRTUAL TABLE /.test(statement));
-  const attach = sql.filter(statement => /^CREATE (?:(?:UNIQUE )?INDEX|TRIGGER) /.test(statement));
+  const attach = sql.filter(statement => /^CREATE (?:(?:UNIQUE )?INDEX|TRIGGER|VIEW) /.test(statement));
   const records = expectedTables.flatMap(table => {
     const rows = saved.tables[table];
     if (!Array.isArray(rows) || rows.length > maxRows) throw new Error('Invalid snapshot records');
@@ -117,7 +117,9 @@ export async function restore(db,envelope,key,journal) {
         "state='deleted',updated_at=max(updated_at,?1),version=version+1 WHERE id=?2 AND state<>'deleted'")
         .bind(entry.at,entry.id);
       if(entry.kind==='comment') return [tombstone,db.prepare('DELETE FROM comment_media WHERE comment_id=?').bind(entry.id)];
-      return entry.kind==='post'?[tombstone,db.prepare('DELETE FROM post_tags WHERE post_id=?').bind(entry.id)]:[tombstone];
+      const official=db.prepare(`UPDATE official_publications SET state='withdrawn',authorization_until=0
+        WHERE id=? AND state='released'`).bind(entry.id);
+      return entry.kind==='post'?[tombstone,official,db.prepare('DELETE FROM post_tags WHERE post_id=?').bind(entry.id)]:[tombstone,official];
     }
     if (!isId(entry.memberId) || entry.kind && entry.kind !== 'account') throw new Error('Invalid deletion journal account ID');
     return [

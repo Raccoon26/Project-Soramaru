@@ -26,6 +26,9 @@ const documents = [
   'AUDIO_SESSION_GUIDE.md', 'AUDIO_RIGHTS_GUIDE.md', 'AUDIO_COST_MODEL.md',
   'AUDIO_DOWNLOAD_GUIDE.md', 'OFFLINE_PLAYBACK_GUIDE.md', 'OFFLINE_RIGHTS_GUIDE.md',
   'DOWNLOAD_SECURITY_GUIDE.md', 'PLAYLIST_GUIDE.md', 'LOCAL_STORAGE_GUIDE.md',
+  'ARTIST_PUBLISHING_GUIDE.md', 'AUDIO_RECORDING_GUIDE.md', 'AUDIO_ENCODING_GUIDE.md',
+  'DAILY_WORD_GUIDE.md', 'OFFICIAL_CONTENT_GUIDE.md', 'SCHEDULED_PUBLISHING_GUIDE.md',
+  'OFFICIAL_STORAGE_BUDGET_GUIDE.md',
 ];
 const rows = (filename, pattern) =>
   read(filename).split(/\r?\n/).filter((line) => pattern.test(line))

@@ -1,5 +1,9 @@
 package dev.soramaru.bootstrap
 
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
+import androidx.media3.common.util.UnstableApi
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.StatFs
@@ -16,9 +20,37 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+@UnstableApi
 class MainActivity : AudioServiceActivity() {
+    private val studio by lazy { StudioAudio(this) }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { studio.pause() }
+    }
+
+    override fun onDestroy() {
+        studio.discard()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code == StudioAudio.microphoneRequest) studio.permission(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    @Deprecated("System document picker result")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        if (code == StudioAudio.fileRequest) studio.selection(result, data?.data)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/studio-audio")
+                .setMethodCallHandler(studio::handle)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/offline")
             .setMethodCallHandler { call, result ->
                 if (call.method != "status") {

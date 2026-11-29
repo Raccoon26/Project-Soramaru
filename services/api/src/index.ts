@@ -24,8 +24,11 @@ import { discoveryTarget,handleDiscovery } from './discovery-api.ts';
 import { refreshPopular } from './discovery.ts';
 import { pruneDiscoveryData } from './discovery-retention.ts';
 import { backfillSearch,type SearchKind } from './search-index.ts';
+import {handleOfficial,officialTarget} from './official-api.ts';
+import {emitOfficialPublication,pruneRetiredOfficialMedia} from './official-store.ts';
+import {isId} from './platform.ts';
 
-type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'audio' | 'playlist' | 'photo' | 'membership' | 'unknown';
+type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'audio' | 'playlist' | 'photo' | 'official' | 'membership' | 'unknown';
 interface Event {
   requestId: string;
   operation: Operation;
@@ -79,9 +82,10 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
     const discovery=membership?discoveryTarget(url.pathname):null;
     const audio=membership?audioTarget(url.pathname):null;
     const playlist=membership?playlistTarget(url.pathname):null;
-    const route=audio??playlist??discovery??target??community??photo;
+    const official=membership?officialTarget(url.pathname):null;
+    const route=official??audio??playlist??discovery??target??community??photo;
     if (route&&membership) {
-      operation=audio?'audio':playlist?'playlist':discovery?'discovery':photo?'photo':community?'community':'membership';
+      operation=official?'official':audio?'audio':playlist?'playlist':discovery?'discovery':photo?'photo':community?'community':'membership';
       if (!route.methods.split(', ').includes(request.method)) {
         return send(failure(new HttpError(405,'method_not_allowed'),id,route.methods));
       }
@@ -96,7 +100,7 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
           const observed=observeDatabase(env.DB,value=>meta.push(value));
           const activeEnv={...env,DB:observed};
           const scope=network()??'unattributed';
-          const result=audio?await handleAudio(request,url,audio,activeEnv,membership,now,readReservations,scope):playlist?await handlePlaylists(request,url,playlist,activeEnv,membership,now,scope):discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
+          const result=official?await handleOfficial(request,url,official,activeEnv,membership,clock,scope):audio?await handleAudio(request,url,audio,activeEnv,membership,now,readReservations,scope):playlist?await handlePlaylists(request,url,playlist,activeEnv,membership,now,scope):discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
             ? await handleCommunity(request,url,community,activeEnv,membership,now,readReservations,scope)
             : await handleMembership(request,target!,activeEnv,membership,now,readReservations,scope);
           if(result instanceof Response) {
@@ -193,8 +197,15 @@ export default {
       if(!pending) await enqueue(env.DB,'reconcile_media','media-scan:'+window,{},now).run();
     }
     await runJobs(env.DB,{
-      expire_uploads:async () => { await store.expire(); if(normal) await store.pruneUnreferenced(); },
-      ...(normal?{maintain_discovery:async (payload:unknown)=>{
+      expire_uploads:async () => {
+        await store.expire();
+        if(normal) {await pruneRetiredOfficialMedia(env.DB,now);await store.pruneUnreferenced();}
+      },
+      ...(normal?{publish_notice:async (payload:unknown)=>{
+        const input=payload as {id?:string;version?:number};
+        if(typeof input.id!=='string'||!isId(input.id)||typeof input.version!=='number'||!Number.isSafeInteger(input.version)) return;
+        await emitOfficialPublication(env.DB,input.id,input.version,Date.now());
+      },maintain_discovery:async (payload:unknown)=>{
         const hour=(payload as {hour:number}).hour;
         const kinds:SearchKind[]=['post','member','tag','album'];
         if(!Number.isSafeInteger(hour)||hour<0) throw new Error('Invalid discovery window');

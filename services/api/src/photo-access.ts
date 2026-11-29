@@ -9,15 +9,17 @@ import type { Database,Env,SqlValue } from './platform.ts';
 import { acceptedComment,memberVisible,postPhotoVisible,postVisible,requestTime,viewer,visibilityCte } from './visibility.ts';
 
 import {audioCoverSource} from './audio-catalog.ts';
+import {officialDue} from './official-authorization.ts';
 
-export type PhotoContext='post'|'profile'|'album'|'comment'|'audio';
+export type PhotoContext='post'|'profile'|'album'|'comment'|'audio'|'notice';
 export interface PhotoParent {kind:PhotoContext;id:string}
 export type PhotoVariant='full'|'thumb';
 
 export const albumJoin=`FROM content_items c JOIN photo_albums a ON a.content_id=c.id
  JOIN official_identities o ON o.id=a.identity_id AND o.member_id=c.publisher_id`;
-export function galleryVisible(member='?',now='?') {
-  return `c.kind='gallery' AND c.state='approved' AND c.visibility='members' AND c.publish_at<=${now}
+export function galleryVisible(member='?',now='?',official=true) {
+  const due=official?officialDue('c.id','c.publish_at',now):`c.publish_at<=${now}`;
+  return `c.kind='gallery' AND c.state='approved' AND c.visibility='members' AND ${due}
  AND a.rights_state IN ('approved','synthetic') AND o.active=1 AND ${memberVisible('c.publisher_id',member)}
  AND (EXISTS(SELECT 1 FROM role_grants g WHERE g.member_id=c.publisher_id AND g.role='artist'
     AND g.revoked_at IS NULL AND g.starts_at<=${now} AND (g.ends_at IS NULL OR g.ends_at>${now}))
@@ -64,6 +66,13 @@ export class PhotoAccess {
         params:[parent.id,this.actor,this.actor],purpose:'avatar',
       };
       case 'audio':return {sql:`${visibilityCte} ${audioCoverSource}`,params:[this.actor,this.now,parent.id],purpose:'gallery'};
+      case 'notice':return {
+        sql:`${visibilityCte} SELECT c.publisher_id AS owner,json_extract(op.body,'$.coverId') AS media_id
+          FROM content_items c JOIN official_publications op ON op.id=c.id WHERE c.id=? AND c.kind='notice'
+            AND c.state='approved' AND c.visibility='members' AND ${officialDue('c.id','c.publish_at',requestTime)}
+            AND ${memberVisible('c.publisher_id',viewer)}`,
+        params:[this.actor,this.now,parent.id],purpose:'gallery',
+      };
       case 'album':return {
         sql:`SELECT c.publisher_id AS owner,pi.media_id ${albumJoin}
           JOIN photo_album_items pi ON pi.album_id=c.id WHERE c.id=? AND ${albumVisible}`,
@@ -151,10 +160,11 @@ export class PhotoAccess {
 
   async album(id:string) {
     const row=await query(this.db,`SELECT c.id,c.title,c.publish_at AS publishedAt,o.display_name AS author,
+      coalesce((SELECT json_extract(op.body,'$.description') FROM official_publications op WHERE op.id=c.id),'') AS description,
       (SELECT json_group_array(media_id) FROM
         (SELECT media_id FROM photo_album_items WHERE album_id=c.id ORDER BY position)) AS photos
       ${albumJoin} WHERE c.id=? AND ${albumVisible}`,id,...this.albumArgs)
-      .first<{id:string;title:string;publishedAt:number;author:string;photos:string}>();
+      .first<{id:string;title:string;publishedAt:number;author:string;description:string;photos:string}>();
     if(!row) throw new HttpError(404,'not_found');
     return {...row,photos:JSON.parse(row.photos) as string[]};
   }

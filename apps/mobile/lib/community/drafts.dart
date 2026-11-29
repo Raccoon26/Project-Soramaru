@@ -103,13 +103,15 @@ class OsDraftKeys implements DraftKeys {
 class DraftDatabase extends GeneratedDatabase {
   DraftDatabase(super.executor);
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
   @override
   Iterable<TableInfo> get allTables => const [];
   static const createSearchHistory =
       'CREATE TABLE search_history(owner TEXT NOT NULL,id TEXT NOT NULL,seen INTEGER NOT NULL,blob BLOB NOT NULL,PRIMARY KEY(owner,id))';
   static const createOfflineAudio =
       'CREATE TABLE offline_audio(account TEXT PRIMARY KEY NOT NULL,data BLOB NOT NULL)';
+  static const createStudioDrafts =
+      'CREATE TABLE studio_drafts(owner TEXT NOT NULL,id TEXT NOT NULL,updated INTEGER NOT NULL,data BLOB NOT NULL,PRIMARY KEY(owner,id))';
   static const createPlayback =
       'CREATE TABLE playback_positions(owner TEXT NOT NULL,id TEXT NOT NULL,updated INTEGER NOT NULL,blob BLOB NOT NULL,PRIMARY KEY(owner,id))';
   static const createPhotos =
@@ -124,6 +126,7 @@ class DraftDatabase extends GeneratedDatabase {
       await customStatement(createSearchHistory);
       await customStatement(createPlayback);
       await customStatement(createOfflineAudio);
+      await customStatement(createStudioDrafts);
     },
     onUpgrade: (_, from, to) async {
       if (from == 1) {
@@ -131,11 +134,12 @@ class DraftDatabase extends GeneratedDatabase {
           'ALTER TABLE drafts ADD COLUMN updated INTEGER NOT NULL DEFAULT 0',
         );
       }
-      if (from < 1 || from > 5) throw StateError('Unknown drafts schema');
+      if (from < 1 || from > 6) throw StateError('Unknown drafts schema');
       if (from < 3) await customStatement(createPhotos);
       if (from < 4) await customStatement(createSearchHistory);
       if (from < 5) await customStatement(createPlayback);
-      await customStatement(createOfflineAudio);
+      if (from < 6) await customStatement(createOfflineAudio);
+      await customStatement(createStudioDrafts);
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA secure_delete=ON');

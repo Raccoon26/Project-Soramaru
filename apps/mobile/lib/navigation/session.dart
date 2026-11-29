@@ -13,7 +13,7 @@ enum SessionStatus {
   deleting,
 }
 
-enum MemberRole { member, artist, administrator }
+enum MemberRole { member, artist, contentOperator, administrator }
 
 class DemoSession {
   const DemoSession({

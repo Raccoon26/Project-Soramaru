@@ -7,6 +7,7 @@ import { banned } from './community-input.ts';
 import { memberVisible,postPhotoVisible,postVisible,requestTime,viewer,visibilityCte } from './visibility.ts';
 
 import {audioAllowed} from './audio-catalog.ts';
+import {officialVisibility} from './official-authorization.ts';
 
 const contentAllowed=(id:string)=>`(${albumAllowed(id)} OR ${audioAllowed(id)})`;
 const maxFolders=40;
@@ -14,20 +15,25 @@ const maxEntries=100;
 const canSeeFolder=`(f.owner_id=${viewer} OR (
   EXISTS (SELECT 1 FROM member_profiles pr WHERE pr.member_id=f.owner_id AND pr.collection_public=1)
   AND ${memberVisible('f.owner_id',viewer)}))`;
-function entryVisible(member=viewer) {
-  return `(CASE WHEN e.post_id IS NOT NULL THEN EXISTS(
-      SELECT 1 FROM posts p WHERE p.id=e.post_id AND ${postVisible('p',member,requestTime)}
+function savedPost(member=viewer,official=true) {
+  return `EXISTS(
+      SELECT 1 FROM posts p WHERE p.id=e.post_id AND ${postVisible('p',member,requestTime,official)}
       AND (e.photo_id IS NULL OR EXISTS(SELECT 1 FROM post_media pm JOIN media_reservations r ON r.id=pm.media_id
         WHERE pm.post_id=p.id AND pm.media_id=e.photo_id AND r.state IN ('approved','attached')
-        AND ${postPhotoVisible('p.id','pm.media_id',member,requestTime)})))
-    WHEN e.photo_id IS NULL AND ${audioAllowed('e.album_id',member)} THEN 1
-    ELSE ${albumAllowed('e.album_id',member)} AND (
+        AND ${postPhotoVisible('p.id','pm.media_id',member,requestTime)})))`;
+}
+function savedAlbum(member=viewer,official=true) {
+  return `(${albumAllowed('e.album_id',member,official)} AND (
        e.photo_id IS NULL OR EXISTS(SELECT 1 FROM photo_album_items pi JOIN media_reservations r ON r.id=pi.media_id
-       WHERE pi.album_id=e.album_id AND pi.media_id=e.photo_id AND r.state IN ('approved','attached'))) END)`;
+       WHERE pi.album_id=e.album_id AND pi.media_id=e.photo_id AND r.state IN ('approved','attached'))))`;
+}
+function entryVisible(member=viewer) {
+  return `(CASE WHEN e.post_id IS NOT NULL THEN ${savedPost(member,false)}
+    WHEN e.photo_id IS NULL AND ${audioAllowed('e.album_id',member,false)} THEN 1 ELSE ${savedAlbum(member,false)} END)`;
 }
 const visibleEntries=(filter:string)=>`${visibilityCte}, candidates AS MATERIALIZED (
   SELECT e.*,f.owner_id FROM collection_entries e JOIN collection_folders f ON f.id=e.folder_id
-  WHERE ${filter} AND ${canSeeFolder} AND ${actorGuard}
+  WHERE ${filter} AND ${canSeeFolder} AND ${actorGuard} AND ${officialVisibility('coalesce(e.post_id,e.album_id)',requestTime)}
 ), viewer_entries AS MATERIALIZED (
   SELECT e.id FROM candidates e WHERE ${entryVisible()}
 ), owner_entries AS MATERIALIZED (
@@ -136,17 +142,18 @@ export class Collections {
     if(body.contentId!==undefined&&body.photoId!==undefined) throw new HttpError(400,'invalid_request');
     const photo=body.photoId===undefined?null:requiredId(body.photoId);
     if((post===null)===(album===null)) throw new HttpError(400,'invalid_request');
+    const visible=post?savedPost():body.contentId!==undefined?audioAllowed('e.album_id'):savedAlbum();
     const [insert,selected]=await this.db.batch([
       query(this.db,`${visibilityCte} INSERT INTO collection_entries(id,folder_id,post_id,album_id,photo_id,created_at)
         SELECT ?,f.id,e.post_id,e.album_id,e.photo_id,? FROM collection_folders f
         CROSS JOIN (SELECT ? AS post_id,? AS album_id,? AS photo_id) e
-        WHERE f.id=? AND f.owner_id=? AND ${actorGuard} AND ${entryVisible()}
+        WHERE f.id=? AND f.owner_id=? AND ${actorGuard} AND ${visible}
         AND (SELECT count(*) FROM collection_entries n WHERE n.folder_id=f.id)<?
         ON CONFLICT DO NOTHING`,this.actor,this.now,crypto.randomUUID(),this.now,post,album,photo,folder,this.actor,
       ...this.store.guard,maxEntries),
       query(this.db,`${visibilityCte} SELECT e.id FROM collection_entries e JOIN collection_folders f ON f.id=e.folder_id
         WHERE f.id=? AND f.owner_id=? AND e.post_id IS ? AND e.album_id IS ? AND e.photo_id IS ?
-        AND ${actorGuard} AND ${entryVisible()}`,this.actor,this.now,folder,this.actor,post,album,photo,...this.store.guard),
+        AND ${actorGuard} AND ${visible}`,this.actor,this.now,folder,this.actor,post,album,photo,...this.store.guard),
     ]);
     const row=selected?.results[0];
     if(!row) {

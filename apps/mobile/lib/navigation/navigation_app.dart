@@ -20,6 +20,7 @@ import 'ja.dart';
 import 'pages.dart';
 import 'sample_data.dart';
 import 'session.dart';
+import '../studio/vault.dart';
 import 'deep_links.dart';
 
 class NavigationApp extends StatelessWidget {
@@ -78,6 +79,7 @@ final navigationProvider = Provider<NavigationController>((ref) {
     realMembership: member,
     audio: ref.read(audioPlaybackProvider),
     downloads: ref.read(downloadsProvider),
+    studio: ref.read(studioVaultProvider),
     community: member == null || drafts == null
         ? null
         : Community(member, drafts),
@@ -109,6 +111,7 @@ class NavigationController {
     this.community,
     this.audio,
     this.downloads,
+    this.studio,
   }) {
     final initial = initialExternalLink == null
         ? (realMembership == null ? Screen.feed.pattern : Screen.login.pattern)
@@ -162,6 +165,7 @@ class NavigationController {
   final Community? community;
   final AudioPlayback? audio;
   final Downloads? downloads;
+  final StudioVault? studio;
   Draft? composing;
   List<String>? choosingTags;
   SelectionRequest? selectingPhotos;
@@ -330,7 +334,10 @@ class NavigationController {
           ? Screen.login.pattern
           : Screen.restricted.pattern;
     }
-    if (screen.access == Access.artist && session.role != MemberRole.artist) {
+    if (screen.access == Access.artist &&
+        session.role != MemberRole.artist &&
+        !(session.role == MemberRole.contentOperator &&
+            screen != Screen.artistRewards)) {
       return Screen.restricted.pattern;
     }
     if (screen == Screen.device && realMembership != null) {

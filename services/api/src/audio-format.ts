@@ -7,9 +7,12 @@ function boxes(view:DataView,start:number,end:number):Box[] {
   const result:Box[]=[];
   for(let offset=start;offset<end;) {
     if(end-offset<8||result.length>=40) throw new Error('Invalid container boundary');
-    const size=view.getUint32(offset);
-    if(size<8||size>end-offset) throw new Error('Invalid box size');
-    result.push({kind:String.fromCharCode(...new Uint8Array(view.buffer,offset+4,4)),start:offset+8,end:offset+size});
+    const shortSize=view.getUint32(offset);
+    const header=shortSize===1?16:8;
+    if(end-offset<header) throw new Error('Invalid box header');
+    const size=shortSize===1?Number(view.getBigUint64(offset+8)):shortSize;
+    if(size<header||size>end-offset) throw new Error('Invalid box size');
+    result.push({kind:String.fromCharCode(...new Uint8Array(view.buffer,offset+4,4)),start:offset+header,end:offset+size});
     offset+=size;
   }
   return result;
@@ -40,11 +43,12 @@ export function inspectAudio(bytes:ArrayBuffer) {
   try {
     const view=new DataView(bytes);
     const file=boxes(view,0,view.byteLength);
-    if(file[0]?.kind!=='ftyp'||file.at(-1)?.kind!=='mdat'||
-       file.some(box=>!['ftyp','moov','free','mdat'].includes(box.kind))) return null;
+    if(file[0]?.kind!=='ftyp'||!['mdat','moov'].includes(file.at(-1)?.kind??'')||
+       file.some(box=>!['ftyp','moov','free','wide','mdat'].includes(box.kind))) return null;
     const ftyp=one(file,'ftyp'),moov=one(file,'moov'),mdat=one(file,'mdat');
     const brand=view.getUint32(ftyp.start);
-    if(![0x4d344120,0x69736f6d,0x6d703432].includes(brand)||moov.end>maxMetadata||mdat.start>=mdat.end) return null;
+    if(![0x4d344120,0x69736f6d,0x6d703431,0x6d703432].includes(brand)||moov.end-moov.start>maxMetadata||
+      mdat.start>=mdat.end||file.some(box=>box.kind==='wide'&&box.end!==box.start)) return null;
     const trak=one(boxes(view,moov.start,moov.end),'trak');
     const mdia=one(boxes(view,trak.start,trak.end),'mdia');
     const media=boxes(view,mdia.start,mdia.end);
@@ -73,12 +77,15 @@ export function inspectAudio(bytes:ArrayBuffer) {
     const audio=view.getUint16(specific.start), channels=(audio>>3)&15;
     const frequency=(audio>>7)&15;
     if(audio>>11!==2||frequency!==(sampleRate===48000?3:4)||(channels!==1&&channels!==2)) return null;
-    const sample=one(entries,'stsz'),chunks=one(entries,'stco');
+    const sample=one(entries,'stsz'),chunks=one(entries.filter(box=>box.kind==='stco'||box.kind==='co64'),
+      entries.some(box=>box.kind==='co64')?'co64':'stco');
+    if(entries.some(box=>box.kind==='co64')&&entries.some(box=>box.kind==='stco')) return null;
+    const step=chunks.kind==='co64'?8:4;
     if(sample.end-sample.start<12||chunks.end-chunks.start<12) return null;
     const constant=view.getUint32(sample.start+4),count=view.getUint32(sample.start+8);
     const chunkCount=view.getUint32(chunks.start+4);
     if(count===0||count>75000||chunkCount===0||chunkCount>4096||
-      sample.start+12+(constant?0:count*4)!==sample.end||chunks.start+8+chunkCount*4!==chunks.end) return null;
+      sample.start+12+(constant?0:count*4)!==sample.end||chunks.start+8+chunkCount*step!==chunks.end) return null;
     let used=constant*count;
     if(!constant) for(let i=0;i<count;i++) {
       const value=view.getUint32(sample.start+12+i*4);
@@ -88,7 +95,8 @@ export function inspectAudio(bytes:ArrayBuffer) {
     if(used!==mdat.end-mdat.start) return null;
     let previous=mdat.start-1;
     for(let i=0;i<chunkCount;i++) {
-      const offset=view.getUint32(chunks.start+8+i*4);
+      const at=chunks.start+8+i*step;
+      const offset=step===8?Number(view.getBigUint64(at)):view.getUint32(at);
       if(offset<=previous||offset>=mdat.end||i===0&&offset!==mdat.start) return null;
       previous=offset;
     }

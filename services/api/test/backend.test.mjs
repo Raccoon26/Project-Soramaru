@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { simulator,migrate,migrations,seed,demoMember } from '../../../tools/local-backend.mjs';
 import { backup,backupKey,captureRows,restore,schemaIdentity } from '../../../tools/local-backup.mjs';
-import { seedAudio,syntheticTrack } from '../../../tools/audio-fixtures.mjs';
 import worker,{createApi} from '../src/index.ts';
 import { checkEnvironment,digest,query } from '../src/platform.ts';
 import { localEnvironment } from '../local-config.ts';
@@ -70,9 +69,9 @@ async function session(db,actor,n) {
 test('blank installation, ordered idempotent snapshots and checksum drift on real D1', () =>
   withRuntime(async ({DB}) => {
     const all = await migrations();
-    assert.equal(await migrate(DB),13);
+    assert.equal(await migrate(DB),14);
     const before = await query(DB,'SELECT checksum,applied_at FROM schema_migrations ORDER BY version').all();
-    assert.equal(await migrate(DB),13);
+    assert.equal(await migrate(DB),14);
     assert.deepEqual((await query(DB,'SELECT checksum,applied_at FROM schema_migrations ORDER BY version').all()).results,before.results);
     await assert.rejects(migrate(DB,[all[1],all[0]]),/sequence/);
     await assert.rejects(migrate(DB,[{...all[0],checksum:'0'.repeat(64)},...all.slice(1)]),/diverged/);
@@ -92,21 +91,32 @@ test('upgrade preserves data; partial SQL and ledger roll back before retry', ()
     assert.deepEqual(await query(DB,'SELECT * FROM members WHERE id=?',demoMember).first(),before);
   },false));
 
-test('D1 v12 upgrades to v13 without changing an existing approved audio track', () =>
+test('D1 v12 upgrades through v14 without changing an existing approved audio track', () =>
   withRuntime(async env => {
     const {DB}=env, all=await migrations();
     assert.equal(await migrate(DB,all.slice(0,12)),12);
-    await seedAudio({...env,APP_ENV:'test'},now);
-    const before=await query(DB,'SELECT * FROM audio_tracks WHERE id=?',syntheticTrack).first();
+    const actor=await addMember(DB,1),identity=uuid(),content=uuid(),media=uuid(),track=uuid();
+    await DB.batch([
+      query(DB,'INSERT INTO official_identities VALUES (?,?,?,1)',identity,actor.id,'合成公式'),
+      query(DB,"INSERT INTO content_items VALUES (?,?,'voice','合成','approved','members',?,?,?,1)",content,actor.id,now,now,now),
+      query(DB,"INSERT INTO media_reservations (id,owner_id,request_key,reserved_bytes,mime,state,created_at,expires_at,updated_at) VALUES (?,?,'legacy-fixture',100,'audio/mp4','reserved',?,?,?)",media,actor.id,now,now+1000,now),
+      query(DB,"INSERT INTO media_objects (id,owner_id,object_key,actual_bytes,mime,sha256) VALUES (?,?,?,100,'audio/mp4',?)",media,actor.id,'objects/'+media,'0'.repeat(64)),
+      query(DB,"UPDATE media_reservations SET state='quarantined' WHERE id=?",media),
+      query(DB,"UPDATE media_reservations SET state='approved' WHERE id=?",media),
+      query(DB,"INSERT INTO audio_catalog(content_id,identity_id,rights_state,stream_allowed) VALUES (?,?,'synthetic',1)",content,identity),
+      query(DB,"INSERT INTO audio_tracks VALUES (?,?,0,'合成',?,1000,48000,1,96)",track,content,media),
+    ]);
+    const before=await query(DB,'SELECT * FROM audio_tracks WHERE id=?',track).first();
     assert.ok(before);
-    assert.equal(await migrate(DB),13);
-    assert.equal(await migrate(DB),13);
-    assert.deepEqual(await query(DB,'SELECT * FROM audio_tracks WHERE id=?',syntheticTrack).first(),before);
+    assert.equal(await migrate(DB,all.slice(0,13)),13);
+    assert.equal(await migrate(DB,all.slice(0,13)),13);
+    assert.equal(await migrate(DB),14);
+    assert.deepEqual(await query(DB,'SELECT * FROM audio_tracks WHERE id=?',track).first(),before);
     const tableCount=await query(DB,`SELECT count(*) AS count FROM sqlite_schema
       WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'
       AND name NOT GLOB 'search_fts_*' AND name NOT GLOB 'album_fts_*'
       AND name NOT GLOB 'audio_search_fts_*'`).first('count');
-    assert.equal(tableCount,62);
+    assert.equal(tableCount,69);
   },false));
 
 test('member ledger, foreign keys, unavailable comment parents, duplicate reactions and badge grants', () =>
@@ -480,7 +490,7 @@ test('encrypted backup restores a separate database, validates data and reapplie
       const restored = await captureRows(target);
       assert.deepEqual(restored.tables,original.tables);
       assert.deepEqual(schemaIdentity(restored.schema),schemaIdentity(original.schema));
-      assert.equal(await migrate(target),13);
+      assert.equal(await migrate(target),14);
       await assert.rejects(restore(target,sealed,key,{through:now,entries:[]}),/empty/);
     },false);
     await withRuntime(async ({DB:target})=>{
@@ -517,7 +527,7 @@ test('local scheduled entrypoint runs expiry and leaves unconfigured application
     const actor=await addMember(env.DB,1);
     const store=new MediaStore(env,()=>time-900_001);
     const held=await store.reserve(actor,'cron-fixture',12,'image/png');
-    await enqueue(env.DB,'publish_notice','future-adapter',{},time-10).run();
+    await enqueue(env.DB,'birthday_card','future-adapter',{},time-10).run();
     await worker.scheduled({scheduledTime:time},env);
     assert.equal((await query(env.DB,'SELECT state FROM media_reservations WHERE id=?',held.id).first()).state,'expired');
     assert.equal((await query(env.DB,"SELECT state FROM scheduled_jobs WHERE dedupe_key='future-adapter'").first()).state,'ready');

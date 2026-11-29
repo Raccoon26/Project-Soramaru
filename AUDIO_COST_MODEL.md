@@ -85,3 +85,7 @@ R2 Standard는 10GB-month, A 100만, B 1,000만 무료 구간을 사용한다. �
 | 5,000 | 76,905→75,205 | 5,833,004→5,751,004 | 371,325→367,550 | 1,212/32,180→1,212/31,730 |
 
 이 표는 실제 공급자 청구량이 아니라 일반일의 가정이다. 5,000 MAU는 일반일에도 D1 Free 허용량을 넘으며 피크에는 더 많은 제한이 필요하다. 로컬 Worker의 예시 한 건에서 권리 갱신 묶음은 D1 137행 읽기·7행 쓰기, 바로 뒤의 206 요청은 35행 읽기·0행 쓰기였다. 오프라인 재생에는 Worker·D1·R2가 관여하지 않는다. [시험 보고](TEST_REPORT.md) · [Workers 한도](https://developers.cloudflare.com/workers/platform/limits/) · [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/) · [R2 요금](https://developers.cloudflare.com/r2/pricing/).
+
+## DEV-11 공식 발행
+
+공식 발행의 합성 96/128kbps 실측 비율을 기준으로 기존 음성 가정을 교체한다. MAU·장기 저장·배치 피크 모델은 `node tools/model-publishing.mjs`에서 재현하며, 과금과 앱 내부 예약 상한을 구분한다. [예산](OFFICIAL_STORAGE_BUDGET_GUIDE.md)

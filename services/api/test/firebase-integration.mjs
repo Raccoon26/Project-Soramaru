@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {ffmpeg,seedAudio,syntheticVoice,syntheticRadio} from '../../../tools/audio-fixtures.mjs';
+import {readFile} from 'node:fs/promises';
+import {createAudio,ffmpeg,seedAudio,syntheticVoice,syntheticRadio} from '../../../tools/audio-fixtures.mjs';
 import { syntheticJpeg,seedPhotos,syntheticAlbum } from '../../../tools/photo-fixtures.mjs';
 import { digest,query } from '../src/platform.ts';
 import process from 'node:process';
@@ -18,6 +19,7 @@ const json={'content-type':'application/json'};
 const route=h+'/identitytoolkit.googleapis.com/v1/accounts:';
 const email='fixture-'+globalThis.crypto.randomUUID()+'@example.invalid';
 const otherMail='fixture-'+globalThis.crypto.randomUUID()+'@example.invalid';
+const artistMail='fixture-'+globalThis.crypto.randomUUID()+'@example.invalid';
 const password='Synthetic-'+random();
 const timer=globalThis.AbortSignal;
 const slot=globalThis.crypto.randomUUID();
@@ -31,14 +33,16 @@ const refresh=token=>ask(h+'/securetoken.googleapis.com/v1/token?key=demo-local-
   method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
   body:new globalThis.URLSearchParams({grant_type:'refresh_token',refresh_token:token}).toString(),
 });
-async function oob(kind) {
+async function oob(kind,mail=email) {
   const {result}=await ask(h+'/emulator/v1/projects/'+demoProject+'/oobCodes');
-  const code=result.oobCodes.find(item=>item.email===email&&item.requestType===kind)?.oobCode;
+  const code=result.oobCodes.find(item=>item.email===mail&&item.requestType===kind)?.oobCode;
   assert.ok(code,'expected disposable emulator code');
   return code;
 }
 
 const dbServer=simulator('test',{persist:true,slot});
+let artistIdentity;
+let artistToken;
 try {
   const DB=await dbServer.getD1Database('DB');
   await migrate(DB);
@@ -46,6 +50,19 @@ try {
   await seedPhotos(env);
   await seedAudio(env);
   await query(DB,'UPDATE audio_catalog SET download_allowed=1 WHERE content_id=?',syntheticVoice).run();
+  const enrolled=await firebase('signUp',{email:artistMail,password,returnSecureToken:true});
+  assert.equal(enrolled.status,200);
+  assert.equal((await firebase('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:enrolled.result.idToken})).status,200);
+  assert.equal((await firebase('update',{oobCode:await oob('VERIFY_EMAIL',artistMail)})).status,200);
+  const login=await firebase('signInWithPassword',{email:artistMail,password,returnSecureToken:true});
+  assert.equal(login.status,200);
+  artistToken=login.result.idToken;
+  const fixture=await query(DB,'SELECT c.publisher_id AS member,a.identity_id AS identity FROM content_items c JOIN audio_catalog a ON a.content_id=c.id WHERE c.id=?',syntheticVoice).first();
+  artistIdentity=fixture.identity;
+  await DB.batch([
+    query(DB,'UPDATE members SET auth_uid=? WHERE id=?',enrolled.result.localId,fixture.member),
+    query(DB,"INSERT INTO member_profiles(member_id,nickname,configured_at,updated_at) VALUES (?,'合成公式アカウント',0,0)",fixture.member),
+  ]);
 }
 finally { await dbServer.dispose(); }
 process.env.SORAMARU_RUNTIME='test';
@@ -200,6 +217,29 @@ try {
   const detail=await api('/v1/content/voice/'+syntheticVoice,outsiderAuth);
   assert.equal(detail.status,200);
   assert.equal(detail.result.tracks.length,2);
+  const artistIssue=await issue(artistToken,random());
+  assert.equal(artistIssue.status,201);
+  const artistAuth={token:artistToken,session:artistIssue.result.sessionToken};
+  assert.equal((await api('/v1/me/terms',{...artistAuth,method:'POST',body:{version:policy.version,documents}})).status,200);
+  const officialId=globalThis.crypto.randomUUID(), publication='/v1/official/publications/'+officialId;
+  assert.equal((await api('/v1/official/access',outsiderAuth)).result.capabilities.length,0);
+  const entry=await api('/v1/official/publications',{...artistAuth,method:'POST',headers:{'idempotency-key':random()},
+    body:{id:officialId,identityId:artistIdentity,kind:'voice'}});
+  assert.equal(entry.status,201);
+  const officialAudio=Uint8Array.from(await readFile(await createAudio(10,96,677))).buffer;
+  const reserved=await api(publication+'/uploads',{...artistAuth,method:'POST',headers:{'idempotency-key':random()},
+    body:{purpose:'audio',bytes:officialAudio.byteLength,sha256:await digest(officialAudio)}});
+  assert.equal(reserved.status,201);
+  const upload=publication+'/uploads/'+reserved.result.id;
+  assert.equal((await fetch(base+upload+'/body',{method:'PUT',body:officialAudio,headers:{
+    authorization:'Bearer '+artistAuth.token,'x-app-session':artistAuth.session,'content-type':'audio/mp4'},signal:timer.timeout(15000)})).status,200);
+  assert.equal((await api(upload+'/complete',{...artistAuth,method:'POST',body:{bitrateKbps:96}})).status,200);
+  assert.equal((await api(publication+'/release',{...artistAuth,method:'POST',headers:{'idempotency-key':random(),'if-match':'"1"'},
+    body:{title:'合成発表',tracks:[{mediaId:reserved.result.id}],download:true}})).status,200);
+  assert.equal((await api('/v1/audio/content/'+officialId,outsiderAuth)).result.tracks[0].id,reserved.result.id);
+  assert.equal((await api(publication+'/withdraw',{...artistAuth,method:'POST',headers:{'idempotency-key':random(),'if-match':'"2"'}})).status,200);
+  assert.equal((await api('/v1/audio/content/'+officialId,outsiderAuth)).status,404);
+  globalThis.console.log('DEV-11 Firebase official enrollment, private R2 AAC approval, publication and withdrawal verified');
   const track=detail.result.tracks[1];
   const download=await api('/v1/audio/'+track.id+'/download-grant',{...outsiderAuth,method:'POST',body:{install:random()}});
   assert.equal(download.status,200);

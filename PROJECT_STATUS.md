@@ -100,3 +100,9 @@ DEV-09 **COMPLETE**는 [PR #11](https://github.com/Raccoon26/Project-Soramaru/pu
 DEV-10에 보호 다운로드, 권리 임대, 암호화 로컬 저장·재생 및 플레이리스트를 연결했다. 운영 리소스는 추가하지 않았다. 로컬 검증 결과와 플랫폼별 남은 확인은 [시험 보고](TEST_REPORT.md)에, 병합 여부는 [DEV-10 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-10-downloads-playlists)에 기록한다.
 
 로컬 API 63건, Flutter 195건과 별도 실연결 2건, D1 v13 및 Drift v6, 암호화 복원과 ARM64 APK v2 서명을 확인했다. Android 에뮬레이터는 ADB에서 오프라인이었다. Android/iOS 네이티브 재생 및 실제 콘텐츠 권리와 운영 검증은 [출시 조건](RELEASE_CHECKLIST.md)에 남긴다. GitHub CI와 최종 합류 결과는 [main 실행 이력](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다.
+
+## DEV-11 공식 발행
+
+DEV-10 **COMPLETE**는 [PR #12](https://github.com/Raccoon26/Project-Soramaru/pull/12) 병합 커밋 `aaaab06a9e1edbee53c5f1268aea07e73c779e25`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46226231481)로 확인했다. DEV-11은 `dev/dev-11-official-publishing`에서 검증한다. 증거와 제한은 [시험 보고](TEST_REPORT.md)와 [PR 이력](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-11-official-publishing)을 따른다.
+
+공식 권한·녹음 및 기기 변환·예약 발행을 기존 회원 앱에 연결했다. 로컬에서 D1 v14, Drift v7, API 64건, Flutter 211건과 실연결 3건, 원본 54개 해시를 확인했다. 운영 계정·권리 승인과 iOS 빌드, Android/iOS의 실제 마이크·기기 검증은 출시 조건에 기록한다. [아티스트 사용 안내](ARTIST_PUBLISHING_GUIDE.md) · [출시 조건](RELEASE_CHECKLIST.md)
