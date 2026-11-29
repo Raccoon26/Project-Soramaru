@@ -101,3 +101,7 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 ## DEV-10 API
 
 `POST /v1/audio/:trackId/download-grant`, `GET/HEAD /v1/audio/:trackId/download`, `POST /v1/audio/download-rights/renew`를 추가했다. 인증은 기존 Firebase 및 앱 세션으로 확인한다. 플레이리스트는 `GET/POST /v1/playlists`, `GET/PATCH/DELETE /v1/playlists/:id`, `POST/PATCH /v1/playlists/:id/tracks`를 사용한다. [다운로드](AUDIO_DOWNLOAD_GUIDE.md) · [플레이리스트](PLAYLIST_GUIDE.md).
+
+## DEV-11 공식 발행
+
+`GET /v1/official/access`는 가능한 정체성과 범위 및 용량을 반환한다. `GET/POST /v1/official/publications` 및 `GET/PATCH/DELETE /v1/official/publications/:id`는 조회, 초안과 변경에 사용한다. `POST :id/release`, `POST :id/withdraw`를 쓴다. `:id/uploads` 예약 후 `PUT :uploadId/body`, `POST :uploadId/complete`, `GET/DELETE :uploadId`를 지원한다. 변경은 멱등성 키 및 수정 버전을 확인한다. `GET /v1/notices[/:id]`는 활성 회원과 현재 공개 상태를 확인한다. [발행 안내](OFFICIAL_CONTENT_GUIDE.md)

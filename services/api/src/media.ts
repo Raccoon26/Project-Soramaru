@@ -9,6 +9,8 @@ import { digest, isId, query } from './platform.ts';
 import { policyDocuments,policyVersion } from './membership-policy.ts';
 import type { PhotoPurpose } from './photo-format.ts';
 import type { Env } from './platform.ts';
+import {officialGrant} from './official-authorization.ts';
+import type {inspectAudio} from './audio-format.ts';
 
 const keyFor = (id: string) => 'objects/' + id;
 const ttl = 900_000;
@@ -29,12 +31,14 @@ export interface Reservation {
   expected_sha: string|null;
   variant_id: string|null;
   comment_scope: number;
+  official_publication: string|null;
 }
 
 export interface MediaRow { id: string; object_key: string; actual_bytes: number; sha256: string; mime: string }
-interface PhotoUpload {purpose:PhotoPurpose;hash:string;variant:string|null;comment?:boolean}
+interface PhotoUpload {purpose:PhotoPurpose|null;hash:string;variant:string|null;comment?:boolean}
 interface SessionGuard {id:string;member:string;validSince:number}
 interface Capacity { global: number; member: number; pending: number }
+type AudioInspection=NonNullable<ReturnType<typeof inspectAudio>> & {bitrateKbps:96|128};
 
 export class MediaStore {
   private readonly env: Env;
@@ -42,13 +46,16 @@ export class MediaStore {
   private readonly capacity: Capacity;
   private readonly budget: Budget;
   private readonly session: SessionGuard|undefined;
+  private readonly publication: string|null;
 
   constructor(env: Env, clock = Date.now,
-    capacity: Capacity = { global: 8_000_000_000, member: 52_428_800, pending: 10 }, budget = new Budget(env.DB), session?: SessionGuard) {
+    capacity: Capacity = { global: 8_000_000_000, member: 52_428_800, pending: 10 }, budget = new Budget(env.DB), session?: SessionGuard,
+    publication: string|null = null) {
     this.env = env;
     this.clock = clock;
     this.capacity = capacity;
     this.session = session;
+    this.publication = publication;
     this.budget = budget;
     if (Object.values(capacity).some(value => !Number.isSafeInteger(value) || value < 1)) {
       throw new Error('Invalid upload policy');
@@ -62,8 +69,11 @@ export class MediaStore {
       sql:`EXISTS(SELECT 1 FROM member_sessions s JOIN members m ON m.id=s.member_id
         WHERE s.id=${arg(0)} AND m.id=${arg(1)} AND m.state='active' AND s.revoked_at IS NULL
         AND s.expires_at>${arg(2)} AND s.firebase_auth_at>=max(m.revoked_before,${arg(3)})
-        AND (SELECT count(*) FROM policy_acceptances WHERE member_id=m.id AND version=${arg(4)})=${arg(5)})`,
-      params:[this.session.id,this.session.member,now,this.session.validSince,policyVersion,policyDocuments.length],
+        AND (SELECT count(*) FROM policy_acceptances WHERE member_id=m.id AND version=${arg(4)})=${arg(5)})
+        ${this.publication?`AND EXISTS(SELECT 1 FROM official_publications op WHERE op.id=${arg(6)} AND op.owner_id=${arg(1)}
+          AND op.state IN ('draft','released') AND ${officialGrant('op.owner_id','op.identity_id','op.kind',arg(2))})`:''}`,
+      params:[this.session.id,this.session.member,now,this.session.validSince,policyVersion,policyDocuments.length,
+        ...(this.publication?[this.publication]:[])],
     };
   }
 
@@ -75,25 +85,29 @@ export class MediaStore {
       throw new HttpError(400,'invalid_request');
     }
     if (bytes > limit) throw new HttpError(413,'payload_too_large');
-    if (mime === 'audio/mp4') requireRole(actor,'artist');
+    if (mime === 'audio/mp4' && !this.publication) requireRole(actor,'artist');
     await this.admitUpload(mime,bytes,0,0);
     const db = this.env.DB;
     const id = crypto.randomUUID();
-    const guard=this.guard(15,now);
+    const guard=this.guard(16,now);
     const result = await query(db,`
       INSERT INTO media_reservations
-        (id,owner_id,request_key,reserved_bytes,mime,state,created_at,expires_at,updated_at,purpose,expected_sha,variant_id,comment_scope)
+        (id,owner_id,request_key,reserved_bytes,mime,state,created_at,expires_at,updated_at,purpose,expected_sha,variant_id,comment_scope,official_publication)
       SELECT ?1,?2,?3,?4,?5,'reserved',?6,?7,?6,?11,?12,?13,
-        coalesce((SELECT comment_scope FROM media_reservations WHERE id=?13),?14)
+        coalesce((SELECT comment_scope FROM media_reservations WHERE id=?13),?14),?15
       FROM media_capacity WHERE singleton=1 AND held_bytes+2*?4<=?8
         AND EXISTS (SELECT 1 FROM members WHERE id=?2 AND state='active')
         AND coalesce((SELECT pending FROM media_owner_capacity WHERE owner_id=?2),0)<?9
-        AND coalesce((SELECT held_bytes FROM media_owner_capacity WHERE owner_id=?2),0)+?4<=?10
+        AND ((?15 IS NULL AND held_bytes-(SELECT held_bytes FROM official_media_pool WHERE id=1)+2*?4<=4000000000
+          AND coalesce((SELECT held_bytes FROM media_owner_capacity WHERE owner_id=?2),0)
+            -coalesce((SELECT sum(reserved_bytes) FROM media_reservations WHERE owner_id=?2 AND official_publication IS NOT NULL
+            AND state NOT IN ('cancelled','expired','deleted')),0)+?4<=?10)
+          OR (?15 IS NOT NULL AND (SELECT held_bytes FROM official_media_pool WHERE id=1)+2*?4<=3000000000))
         AND ${guard.sql}
         AND (?13 IS NULL OR EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=?13 AND root.owner_id=?2
-          AND root.purpose IN ('post','gallery') AND root.state IN ('approved','attached')))
+          AND root.purpose IN ('post','gallery') AND root.state IN ('approved','attached') AND root.official_publication IS ?15))
       ON CONFLICT DO NOTHING RETURNING *
-    `,id,actor.id,requestKey,bytes,mime,now,now+ttl,this.capacity.global,this.capacity.pending,this.capacity.member,photo?.purpose??null,photo?.hash??null,photo?.variant??null,photo?.comment?1:0,...guard.params)
+    `,id,actor.id,requestKey,bytes,mime,now,now+ttl,this.capacity.global,this.capacity.pending,this.capacity.member,photo?.purpose??null,photo?.hash??null,photo?.variant??null,photo?.comment?1:0,this.publication,...guard.params)
       .all<Reservation>();
     const created = result.results[0];
     if (created) {
@@ -103,7 +117,7 @@ export class MediaStore {
     const previous = await query(db,'SELECT * FROM media_reservations WHERE owner_id=? AND request_key=?',actor.id,requestKey)
       .first<Reservation>();
     if (!previous) throw new HttpError(503,'cost_limited',60);
-    if (previous.reserved_bytes !== bytes || previous.mime !== mime || previous.purpose!==(photo?.purpose??null) || previous.expected_sha!==(photo?.hash??null) || previous.variant_id!==(photo?.variant??null) ||
+    if (previous.reserved_bytes !== bytes || previous.mime !== mime || previous.official_publication!==this.publication || previous.purpose!==(photo?.purpose??null) || previous.expected_sha!==(photo?.hash??null) || previous.variant_id!==(photo?.variant??null) ||
         previous.variant_id===null&&previous.comment_scope!==(photo?.comment?1:0) || terminalStates.has(previous.state) ||
         previous.state === 'deleting' || ['reserved','quarantined'].includes(previous.state) && previous.expires_at <= now) {
       throw new HttpError(409,'conflict');
@@ -121,9 +135,10 @@ export class MediaStore {
 
   async status(id: string, actor: string) {
     if (!isId(id) || !isId(actor)) throw new HttpError(404,'not_found');
-    const guard=this.guard(3,this.clock());
+    const guard=this.guard(4,this.clock());
     const found = await query(this.env.DB,`SELECT r.* FROM media_reservations r
-      JOIN members m ON m.id=r.owner_id AND m.state='active' WHERE r.id=?1 AND r.owner_id=?2 AND ${guard.sql}`,id,actor,...guard.params).first<Reservation>();
+      JOIN members m ON m.id=r.owner_id AND m.state='active' WHERE r.id=?1 AND r.owner_id=?2 AND r.official_publication IS ?3
+        AND ${guard.sql}`,id,actor,this.publication,...guard.params).first<Reservation>();
     if (!found) throw new HttpError(404,'not_found');
     return found;
   }
@@ -169,7 +184,7 @@ export class MediaStore {
     return { sha256: sha, bytes: data.byteLength };
   }
 
-  async approve(owner: Actor, id: string, inspect: (bytes: ArrayBuffer, mime: string) => Promise<boolean|{width:number;height:number}>) {
+  async approve(owner: Actor, id: string, inspect: (bytes: ArrayBuffer, mime: string) => Promise<boolean|{width:number;height:number}|AudioInspection>) {
     const row = await this.status(id,owner.id);
     const key = keyFor(id);
     if (['approved','attached'].includes(row.state)) {
@@ -198,7 +213,10 @@ export class MediaStore {
     const update = await db.batch([
       query(db,`UPDATE media_reservations SET state='approved',updated_at=?1
       WHERE id=?2 AND owner_id=?3 AND state='quarantined' AND expires_at>?1 AND ${guard.sql}`,now,id,owner.id,...guard.params),
-      ...(typeof inspected==='object'?[query(db,`UPDATE media_objects SET width=?,height=? WHERE id=? AND changes()=1`,inspected.width,inspected.height,id)]:[]),
+      ...(typeof inspected!=='object'?[]:'codec' in inspected
+        ? [query(db,`INSERT INTO official_audio_inspections SELECT ?,?,?,?,? WHERE changes()=1`,
+            id,inspected.durationMs,inspected.sampleRate,inspected.channels,inspected.bitrateKbps)]
+        : [query(db,`UPDATE media_objects SET width=?,height=? WHERE id=? AND changes()=1`,inspected.width,inspected.height,id)]),
     ]);
     if (update[0]?.meta.changes !== 1 && !['approved','attached'].includes((await this.status(id,owner.id)).state)) {
       throw new HttpError(409,'conflict');
@@ -263,6 +281,9 @@ export class MediaStore {
       AND NOT EXISTS(SELECT 1 FROM photo_album_items ai JOIN content_items c ON c.id=ai.album_id WHERE ai.media_id=r.id AND c.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM official_publications o WHERE o.id=r.official_publication AND (
+        (o.state='draft' AND ?1-o.updated_at<604800000 AND ${session?'0':'1'}) OR
+        (o.state='released' AND o.kind='notice' AND json_extract(o.body,'$.coverId')=r.id)))
       AND NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached'))))`,now,row.id,...guard.params).run();
     const current = await query(db,'SELECT state FROM media_reservations WHERE id=?',row.id).first<{state: State}>();
     if (current?.state !== 'deleting') return false;
@@ -308,6 +329,8 @@ export class MediaStore {
     const cutoff=this.clock()-172_800_000;
     const found=await query(this.env.DB,`SELECT r.* FROM media_reservations r WHERE (r.purpose IS NOT NULL OR r.mime='audio/mp4')
       AND r.state IN ('approved','attached') AND r.updated_at<=?
+      AND NOT EXISTS(SELECT 1 FROM official_publications o WHERE o.id=r.official_publication AND (
+        (o.state='draft' AND o.updated_at>?) OR (o.state='released' AND o.kind='notice' AND json_extract(o.body,'$.coverId')=r.id)))
       AND NOT EXISTS(SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id WHERE pm.media_id=r.id AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM comment_media cm JOIN comments c ON c.id=cm.comment_id JOIN posts p ON p.id=c.post_id
         WHERE cm.media_id=r.id AND c.state<>'deleted' AND p.state<>'deleted')
@@ -316,7 +339,7 @@ export class MediaStore {
       AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached'))
-      ORDER BY r.updated_at,r.id LIMIT 5`,cutoff).all<Reservation>();
+      ORDER BY r.updated_at,r.id LIMIT 5`,cutoff,this.clock()-604800000).all<Reservation>();
     for(const row of found.results) await this.remove(row,'expired');
     return found.results.length;
   }

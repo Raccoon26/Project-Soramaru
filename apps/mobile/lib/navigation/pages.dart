@@ -16,6 +16,8 @@ import '../network/api_notice.dart';
 import '../photos/gallery.dart';
 import '../photos/photo_view.dart';
 import '../photos/selection.dart';
+import '../studio/screens.dart';
+import '../studio/notices.dart';
 import '../preview/home.dart'
     show AdaptiveTiles, FeedPreview, SectionTitle, sampleFeedPosts;
 import '../preview/pages.dart' show ComposePreview, PlayerPreview, StateCatalog;
@@ -95,6 +97,15 @@ class NavigationPage extends StatelessWidget {
           return AudioCatalogPage(n);
         case Screen.today:
           return AudioCatalogPage(n, today: true);
+        case Screen.artistPost || Screen.artistSchedule when n.studio != null:
+          return OfficialStudio(
+            membership!,
+            n.studio!,
+            n.audio,
+            history: screen == Screen.artistSchedule,
+          );
+        case Screen.notices || Screen.notice || Screen.goods:
+          return OfficialNotices(n, id: id, linksOnly: screen == Screen.goods);
         case Screen.voiceDetail:
           return AudioDetailsPage(n, id!, key: ValueKey(id));
         case Screen.playlist:
@@ -596,6 +607,15 @@ class NavigationPage extends StatelessWidget {
       case Screen.more:
         return _list([
           const DevApiPanel(),
+          if (membership != null &&
+              n.studio != null &&
+              [
+                'artist',
+                'content_operator',
+              ].contains(membership.snapshot?['role'])) ...[
+            _row(Screen.artistPost, icon: Icons.mic_none),
+            _row(Screen.artistSchedule, icon: Icons.calendar_month_outlined),
+          ],
           for (final page in [
             Screen.notificationSettings,
             Screen.settings,

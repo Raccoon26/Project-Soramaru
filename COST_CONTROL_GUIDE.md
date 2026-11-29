@@ -119,3 +119,7 @@ media_grants_enabled는 발급 확인과 새 음성 본문 연결에 직접 적�
 ## 다운로드 제어
 
 다운로드 API는 downloads_enabled 및 media_grants_enabled를 적용한다. Range도 R2 Class B를 사용한다. 콘텐츠 수와 요청 속도를 제한하며 신고·계정의 필수 예산과 분리한다. 발급된 권리의 오프라인 동작은 임대 시한을 따른다.
+
+## DEV-11 공식 발행
+
+일반·공식 용량을 분리하고 전역 8GB 합계를 원자적으로 확인한다. 격리 사본을 회수한 뒤에만 공식 풀을 정산한다. [저장 배분](OFFICIAL_STORAGE_BUDGET_GUIDE.md)

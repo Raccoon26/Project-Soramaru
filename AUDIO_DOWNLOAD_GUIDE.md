@@ -8,3 +8,7 @@ C04에서 트랙과 묶음의 권리 및 추가 바이트를 확인한다. C06�
 - 전체 파일 길이, 모든 AES-GCM 태그와 SHA-256 검증 뒤에만 완료로 표시한다. R2에는 승인된 동일 AAC 객체를 사용한다. [저장 보안](DOWNLOAD_SECURITY_GUIDE.md)
 
 로컬에서 Firebase Auth Emulator 및 Workers를 실행하기 전에 `node tools/audio-fixtures.mjs download`를 실행하면 합성 VOICE에만 다운로드를 허용한다. Flutter 작업 폴더에서 `flutter test --dart-define=DEV10_LOCAL=true test/offline_audio_live_test.dart`로 Firebase 로그인부터 실제 R2 다운로드, 오프라인 복구와 FFmpeg 복호화 스트림 탐색을 검증한다. FFmpeg가 PATH에 없으면 `SORAMARU_FFMPEG`에 로컬 실행 파일을 지정한다.
+
+## DEV-11 공식 발행
+
+공식 신규 발행은 같은 mediaId로 원본을 덮어쓰지 않는다. 새 검역 트랙은 새 ID, 기존 트랙 순서 변경은 기존 ID를 유지한다. 권리 회수 시 서버가 갱신 요청을 거부한다.

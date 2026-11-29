@@ -1,3 +1,4 @@
+import {officialDue} from './official-authorization.ts';
 export function memberVisible(member: string, viewer = '?') {
   return `EXISTS(SELECT 1 FROM members m WHERE m.id=${member} AND m.state='active')
     AND NOT EXISTS(SELECT 1 FROM blocks WHERE blocker_id=${viewer} AND blocked_id=${member})
@@ -13,8 +14,10 @@ export function officialKind(member:string,active:string,at:string) {
     AND g.starts_at<=${at} AND g.ends_at>${at}) THEN 'official' ELSE 'member' END`;
 }
 
-export function postVisible(alias: string, viewer = '?', now = '?') {
-  return `${alias}.state='approved' AND ${alias}.publish_at<=${now} AND ${memberVisible(alias+'.author_id',viewer)}`;
+export function postVisible(alias: string, viewer = '?', now = '?', official = true) {
+  const due=official?officialDue(alias+'.id',alias+'.publish_at',now):`${alias}.publish_at<=${now}`;
+  return `${alias}.state='approved' AND ${due}
+    AND ${memberVisible(alias+'.author_id',viewer)}`;
 }
 
 export function postPhotoVisible(parent:string,media:string,asViewer='?',at='?') {

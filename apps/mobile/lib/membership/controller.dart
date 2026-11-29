@@ -321,6 +321,35 @@ class MembershipController extends ChangeNotifier {
         await (hasDrafts?.call(owner) ?? Future.value(false));
   }
 
+  Future<void> studioUpload(
+    String path,
+    String mime,
+    int length,
+    Stream<List<int>> bytes,
+    TransferCancel cancel,
+    void Function(double) progress,
+  ) {
+    final transport = gateway;
+    if (phase != MemberPhase.active || transport is! StudioGateway) {
+      throw const MembershipFailure('access_denied');
+    }
+    return _authenticated((token, session) {
+      if (session == null) {
+        throw const MembershipFailure('authentication_required');
+      }
+      return (transport as StudioGateway).studioUpload(
+        path,
+        mime,
+        length,
+        bytes,
+        token,
+        session,
+        cancel,
+        progress,
+      );
+    });
+  }
+
   Future<Uint8List> photoBytes(
     String path, {
     Uint8List? upload,
@@ -574,6 +603,7 @@ class EmulatorIdentity extends DemoIdentity {
           : null,
       role: switch (controller.snapshot?['role']) {
         'artist' => MemberRole.artist,
+        'content_operator' => MemberRole.contentOperator,
         'administrator' => MemberRole.administrator,
         _ => MemberRole.member,
       },

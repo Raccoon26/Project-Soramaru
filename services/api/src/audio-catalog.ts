@@ -4,19 +4,21 @@ import {query} from './platform.ts';
 import {literalMatch,normalizeSearch,searchInput} from './search-index.ts';
 import type {Database} from './platform.ts';
 import {memberVisible,officialKind,requestTime,viewer,visibilityCte} from './visibility.ts';
+import {officialDue} from './official-authorization.ts';
 
 export type AudioKind='voice'|'radio'|'word';
 const join=`FROM content_items c JOIN audio_catalog a ON a.content_id=c.id
   JOIN official_identities o ON o.id=a.identity_id AND o.member_id=c.publisher_id`;
-const visible=(member=viewer,mode:'stream'|'download'='stream')=>`c.kind IN ('voice','radio','word') AND c.state='approved' AND c.visibility='members'
-  AND c.publish_at<=${requestTime} AND a.rights_state IN ('approved','synthetic') AND a.${mode}_allowed=1
+const visible=(member=viewer,mode:'stream'|'download'='stream',official=true)=>`c.kind IN ('voice','radio','word') AND c.state='approved' AND c.visibility='members'
+  AND ${official?officialDue('c.id','c.publish_at',requestTime):`c.publish_at<=${requestTime}`} AND a.rights_state IN ('approved','synthetic') AND a.${mode}_allowed=1
   AND (a.rights_expires_at IS NULL OR a.rights_expires_at>${requestTime})
   AND ${memberVisible('c.publisher_id',member)}
   AND ${officialKind('c.publisher_id','o.active',requestTime)}<>'member'`;
-export const audioAllowed=(id:string,member=viewer)=>`EXISTS(SELECT 1 ${join} WHERE c.id=${id} AND ${visible(member)})`;
+export const audioAllowed=(id:string,member=viewer,official=true)=>`EXISTS(SELECT 1 ${join} WHERE c.id=${id} AND ${visible(member,'stream',official)})`;
 const trackJoin=`JOIN media_objects m ON m.id=t.media_id AND m.owner_id=c.publisher_id
   JOIN media_reservations r ON r.id=m.id AND r.state IN ('approved','attached') AND r.mime='audio/mp4'`;
-const trackFields=`t.id,t.title,t.position,t.duration_ms AS durationMs,t.sample_rate AS sampleRate,
+const trackFields=`t.id,t.title,coalesce((SELECT sort_index FROM official_track_order WHERE track_id=t.id),t.position) AS position,
+  t.duration_ms AS durationMs,t.sample_rate AS sampleRate,
   t.channels,t.bitrate_kbps AS bitrateKbps,m.mime,m.actual_bytes AS bytes,m.version`;
 export const audioCoverSource=`SELECT c.publisher_id AS owner,a.cover_id AS media_id ${join} WHERE c.id=? AND ${visible()}`;
 
@@ -80,7 +82,7 @@ export class AudioCatalog {
     if(!item) throw new HttpError(404,'not_found');
     const tracks=(await query(this.db,`${visibilityCte} SELECT ${trackFields} ${join}
       JOIN audio_tracks t ON t.content_id=c.id ${trackJoin}
-      WHERE c.id=? AND ${visible()} ORDER BY t.position LIMIT 20`,this.actor,this.now,id).all<Track>()).results;
+      WHERE c.id=? AND ${visible()} ORDER BY position,t.id LIMIT 20`,this.actor,this.now,id).all<Track>()).results;
     return {...item,tracks};
   }
 

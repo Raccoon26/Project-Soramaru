@@ -9,6 +9,7 @@ import '../audio/downloads.dart';
 import '../audio/offline_storage.dart';
 import '../audio/download_screens.dart';
 import '../ui/design.dart';
+import '../studio/vault.dart';
 import '../community/drafts.dart';
 import '../navigation/navigation_app.dart';
 import '../navigation/session.dart';
@@ -27,6 +28,7 @@ class _MembershipPreviewState extends State<MembershipPreview>
   DraftRepository? _drafts;
   AudioPlayback? _audio;
   Downloads? _downloads;
+  StudioVault? _studio;
 
   @override
   void initState() {
@@ -39,12 +41,19 @@ class _MembershipPreviewState extends State<MembershipPreview>
     try {
       final drafts = DraftRepository.local();
       _drafts = drafts;
+      final studio = StudioVault(drafts);
+      _studio = studio;
       final value = MembershipController(
         LoopbackMembership(setting.isEmpty ? defaultHost : setting),
         OSVault(),
-        purgeDrafts: drafts.purge,
+        purgeDrafts: (owner) async {
+          await studio.purge(owner);
+          await drafts.purge(owner);
+        },
         purgeDownloads: (owner) async => _downloads?.purge(owner),
-        hasDrafts: (owner) async => (await drafts.list(owner)).isNotEmpty,
+        hasDrafts: (owner) async =>
+            (await drafts.list(owner)).isNotEmpty ||
+            (await studio.list(owner)).isNotEmpty,
       );
       _controller = value;
       if (defaultTargetPlatform == TargetPlatform.android ||
@@ -97,6 +106,7 @@ class _MembershipPreviewState extends State<MembershipPreview>
         membershipProvider.overrideWithValue(controller),
         audioPlaybackProvider.overrideWithValue(_audio),
         downloadsProvider.overrideWithValue(_downloads),
+        studioVaultProvider.overrideWithValue(_studio),
         draftRepositoryProvider.overrideWithValue(_drafts),
         demoSessionProvider.overrideWith(() => EmulatorIdentity(controller)),
       ],

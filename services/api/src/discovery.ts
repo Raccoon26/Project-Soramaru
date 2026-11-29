@@ -11,8 +11,8 @@ type FavoriteKind=Exclude<SearchKind,'album'>;
 const tagVisible=(id:string,member=viewer)=>`EXISTS(SELECT 1 FROM
   (SELECT post_id FROM post_tags WHERE tag_id=${id} ORDER BY post_id DESC LIMIT 96) tagged
   JOIN posts tp ON tp.id=tagged.post_id WHERE ${postVisible('tp',member,requestTime)})`;
-export const albumAllowed=(id:string,member=viewer)=>`EXISTS (SELECT 1 ${albumJoin}
-  WHERE c.id=${id} AND ${galleryVisible(member,requestTime)})`;
+export const albumAllowed=(id:string,member=viewer,official=true)=>`EXISTS (SELECT 1 ${albumJoin}
+  WHERE c.id=${id} AND ${galleryVisible(member,requestTime,official)})`;
 
 const results={
   post:{join:'JOIN posts p ON p.id=d.target',label:'substr(p.body,1,180)',guard:`p.version=d.source_version AND ${postVisible('p',viewer,requestTime)}`},

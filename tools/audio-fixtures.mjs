@@ -18,12 +18,12 @@ const localFfmpeg=fileURLToPath(new URL('../.local/sdk/ffmpeg/ffmpeg-9.1-essenti
 export const ffmpeg=process.env.SORAMARU_FFMPEG ?? (existsSync(localFfmpeg)?localFfmpeg:'ffmpeg');
 const root=new URL('../.local/dev-09-audio/',import.meta.url);
 
-export async function createAudio(seconds,bitrate,hz=440) {
+export async function createAudio(seconds,bitrate,hz=440,progressive=true) {
   if(!Number.isInteger(seconds)||seconds<1||seconds>3600||![96,128].includes(bitrate))
     throw new RangeError('Invalid synthetic audio settings');
   // Use a distinct, deterministic tone and quiet pink noise, never recordings.
   await mkdir(root,{recursive:true});
-  const file=new URL('tone-'+seconds+'s-'+bitrate+'k-'+hz+'.m4a',root);
+  const file=new URL('tone-'+seconds+'s-'+bitrate+'k-'+hz+(progressive?'':'-tail')+'.m4a',root);
   if(!existsSync(file)) {
     const path=fileURLToPath(new URL(randomUUID()+'.m4a',root));
     try {
@@ -31,7 +31,7 @@ export async function createAudio(seconds,bitrate,hz=440) {
       `sine=frequency=${hz}:sample_rate=48000:duration=${seconds}`,
       '-f','lavfi','-i',`anoisesrc=color=pink:r=48000:d=${seconds}:a=0.06:s=0909`,
       '-filter_complex','amix=inputs=2:normalize=0','-map_metadata','-1','-map_chapters','-1',
-      '-ac','1','-c:a','aac','-profile:a','aac_low','-b:a',bitrate+'k','-movflags','+faststart',path],
+      '-ac','1','-c:a','aac','-profile:a','aac_low','-b:a',bitrate+'k',...(progressive?['-movflags','+faststart']:[]),path],
       {timeout:180000,windowsHide:true});
       await rename(path,file);
     } finally {

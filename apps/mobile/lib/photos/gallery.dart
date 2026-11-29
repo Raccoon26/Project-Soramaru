@@ -301,6 +301,9 @@ class _GalleryAlbumState extends State<GalleryAlbum> {
           Text(album['title'] as String, style: TypeStyles.heading),
           Text('公式　${album['author']}　${photos.length}枚'),
           Text(whenPosted(album['publishedAt'])),
+          if (album['description'] case final String summary
+              when summary.isNotEmpty)
+            Text(summary),
           if (photos.isEmpty)
             const Text('写真はありません。')
           else

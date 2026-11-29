@@ -106,6 +106,10 @@ class IoApiTransport implements ApiTransport {
     Map<String, Object?>? body,
     String? form,
     Uint8List? upload,
+    Stream<List<int>>? uploadStream,
+    int? uploadLength,
+    String uploadMime = 'image/jpeg',
+    Duration? transferTimeout,
     int maxReplyBytes = 800000,
     TransferCancel? cancel,
     void Function(double)? progress,
@@ -124,7 +128,25 @@ class IoApiTransport implements ApiTransport {
       outgoing.headers.set('accept', 'application/json');
       if (token != null) outgoing.headers.set('authorization', 'Bearer $token');
       headers.forEach(outgoing.headers.set);
-      if (upload != null) {
+      if (uploadStream != null && uploadLength != null) {
+        outgoing.headers.contentType = ContentType.parse(uploadMime);
+        outgoing.contentLength = uploadLength;
+        var sent = 0;
+        await for (final chunk in uploadStream) {
+          if (cancel?.cancelled == true || sent + chunk.length > uploadLength) {
+            outgoing.abort();
+            throw const ApiFailure(ApiIssue.cancelled);
+          }
+          outgoing.add(chunk);
+          await outgoing.flush();
+          sent += chunk.length;
+          progress?.call(sent / uploadLength);
+        }
+        if (sent != uploadLength) {
+          outgoing.abort();
+          throw const ApiFailure(ApiIssue.invalidResponse);
+        }
+      } else if (upload != null) {
         outgoing.headers.contentType = ContentType('image', 'jpeg');
         outgoing.contentLength = upload.length;
         const step = 64 * 1024;
@@ -165,13 +187,16 @@ class IoApiTransport implements ApiTransport {
 
     try {
       return await operation().timeout(
-        timeout,
+        transferTimeout ?? timeout,
         onTimeout: () {
           timedOut = true;
           request?.abort();
           throw TimeoutException('Request timed out');
         },
       );
+    } on Object {
+      request?.abort();
+      rethrow;
     } finally {
       cancel?._abort = null;
     }

@@ -131,8 +131,71 @@ abstract interface class AudioGateway {
   });
 }
 
+abstract interface class StudioGateway {
+  Future<void> studioUpload(
+    String path,
+    String mime,
+    int length,
+    Stream<List<int>> bytes,
+    String token,
+    String session,
+    TransferCancel cancel,
+    void Function(double) progress,
+  );
+}
+
 class LoopbackMembership
-    implements MembershipGateway, PhotoGateway, AudioGateway {
+    implements MembershipGateway, PhotoGateway, AudioGateway, StudioGateway {
+  @override
+  Future<void> studioUpload(
+    String path,
+    String mime,
+    int length,
+    Stream<List<int>> bytes,
+    String token,
+    String session,
+    TransferCancel cancel,
+    void Function(double) progress,
+  ) async {
+    if (!RegExp(
+          r'^/v1/official/publications/[a-f0-9-]{36}/uploads/[a-f0-9-]{36}/body$',
+        ).hasMatch(path) ||
+        !(mime == 'audio/mp4' && length <= 26214400 ||
+            mime == 'image/jpeg' && length <= 800000) ||
+        length < 1) {
+      throw const MembershipFailure('invalid_request', 400);
+    }
+    final ByteReply response;
+    try {
+      response = await _transport.binary(
+        _worker.replace(path: path),
+        'PUT',
+        token: token,
+        headers: {'x-app-session': session},
+        uploadStream: bytes,
+        uploadLength: length,
+        uploadMime: mime,
+        maxReplyBytes: 2048,
+        cancel: cancel,
+        progress: progress,
+        transferTimeout: const Duration(minutes: 3),
+      );
+    } on Object {
+      throw MembershipFailure(cancel.cancelled ? 'cancelled' : 'unavailable');
+    }
+    if (response.status == 200) return;
+    var code = 'unavailable';
+    try {
+      code =
+          ((jsonDecode(utf8.decode(response.body)) as Json)['error']
+                  as Json)['code']
+              as String;
+    } on Object {
+      // A missing structured error is treated as a transport failure.
+    }
+    throw MembershipFailure(code, response.status);
+  }
+
   @override
   AudioConnection audioConnection(
     String track,
@@ -182,7 +245,11 @@ class LoopbackMembership
         headers: headers,
         body: body,
         form: form,
-        maxReplyBytes: uri.path.startsWith('/v1/posts') ? 730000 : 65536,
+        maxReplyBytes:
+            uri.path.startsWith('/v1/posts') ||
+                uri.path.startsWith('/v1/official/publications/')
+            ? 730000
+            : 65536,
       );
     } on IOException {
       throw const MembershipFailure('unavailable');
@@ -288,12 +355,16 @@ class LoopbackMembership
     Map<String, String> headers = const {},
   }) {
     final target = Uri.parse(path);
+    final studioRoute = RegExp(
+      r'^/v1/(?:notices(?:/[a-f0-9-]{36})?|official/(?:access|publications(?:/[a-f0-9-]{36}(?:/(?:release|withdraw|uploads(?:/[a-f0-9-]{36}(?:/complete)?)?))?)?))$',
+    ).hasMatch(target.path);
     if (target.hasAuthority ||
         target.hasScheme ||
         target.hasFragment ||
-        !RegExp(
-          r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/(?:grant|download-grant)|content/[0-9a-f-]{36}|download-rights/renew)|playlists(?:/[0-9a-f-]{36}(?:/tracks)?)?|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
-        ).hasMatch(target.path) ||
+        (!studioRoute &&
+            !RegExp(
+              r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/(?:grant|download-grant)|content/[0-9a-f-]{36}|download-rights/renew)|playlists(?:/[0-9a-f-]{36}(?:/tracks)?)?|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
+            ).hasMatch(target.path)) ||
         (target.hasQuery &&
             !{
               '/v1/posts',

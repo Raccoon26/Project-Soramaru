@@ -12,6 +12,7 @@ import '../navigation/navigation_app.dart';
 import '../photos/photo_view.dart';
 import '../ui/design.dart';
 import 'playback.dart';
+import '../studio/screens.dart' show jstDay;
 import 'download_screens.dart';
 import 'playlist_screens.dart';
 
@@ -74,6 +75,11 @@ class _AudioCatalogPageState extends State<AudioCatalogPage> {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.today)
+            const Padding(
+              padding: EdgeInsets.only(bottom: Space.sm),
+              child: Text('日本時間で公開された音声です。今日の音声がない日は過去の音声をお楽しみください。'),
+            ),
           if (!widget.today)
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -148,6 +154,13 @@ class _AudioCatalogPageState extends State<AudioCatalogPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (widget.today && item['publishedAt'] is int)
+                      Text(
+                        jstDay(item['publishedAt'] as int) ==
+                                jstDay(DateTime.now().millisecondsSinceEpoch)
+                            ? '今日の音声'
+                            : '過去の音声',
+                      ),
                     Text(
                       item['title'] as String,
                       style: Theme.of(context).textTheme.titleMedium,
