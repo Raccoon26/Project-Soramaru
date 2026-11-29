@@ -64,3 +64,7 @@ D1 Time Travel 즐겨찾기 지점 및 논리 내보내기(주간 암호화), �
 ## DEV-11 공식 발행
 
 실행은 로컬 Firebase 및 Worker와 D1만 사용한다. `node tools/model-publishing.mjs`로 저장·트래픽 추정을 재현한다. 운영 계정·정체성·청구·원격 설정은 별도 승인 후 진행한다.
+
+## DEV-12 회원 혜택
+
+로컬 v15 적용 후 Firebase Auth Emulator와 Workers를 기동한다. 예약·대사 점검은 합성 계정으로 진행한다. 운영 권한, 활동 감사 및 실제 발급 대상 결정은 별도 승인을 전제로 한다.

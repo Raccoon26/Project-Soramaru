@@ -106,3 +106,11 @@ DEV-10에 보호 다운로드, 권리 임대, 암호화 로컬 저장·재생 �
 DEV-10 **COMPLETE**는 [PR #12](https://github.com/Raccoon26/Project-Soramaru/pull/12) 병합 커밋 `aaaab06a9e1edbee53c5f1268aea07e73c779e25`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46226231481)로 확인했다. DEV-11은 `dev/dev-11-official-publishing`에서 검증한다. 증거와 제한은 [시험 보고](TEST_REPORT.md)와 [PR 이력](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-11-official-publishing)을 따른다.
 
 공식 권한·녹음 및 기기 변환·예약 발행을 기존 회원 앱에 연결했다. 로컬에서 D1 v14, Drift v7, API 64건, Flutter 211건과 실연결 3건, 원본 54개 해시를 확인했다. 운영 계정·권리 승인과 iOS 빌드, Android/iOS의 실제 마이크·기기 검증은 출시 조건에 기록한다. [아티스트 사용 안내](ARTIST_PUBLISHING_GUIDE.md) · [출시 조건](RELEASE_CHECKLIST.md)
+
+## DEV-12 회원 혜택
+
+DEV-11 **COMPLETE**는 [PR #13](https://github.com/Raccoon26/Project-Soramaru/pull/13), 병합 커밋 7d3e943a2243d9a9f702e19570301c46fff6938f 및 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46254489426)로 확인했다. DEV-12는 dev/dev-12-membership-benefits에서 검증한다. [검증 기록](TEST_REPORT.md)
+
+회원증, 배지 및 메시지 카드와 공식 제작·예약 발급을 연결했다. 로컬에서 D1 v15(75개 논리 테이블), Drift v7, API 66건, Flutter 223건과 별도 실연결 4건, Firebase 통합, ARM64 디버그 APK v2 서명 및 원본 54개 해시를 확인했다. 운영 자원 및 추가 서버 비용은 0엔이다. Android/iOS 실기기, 운영 CPU·청구량 및 권리 승인은 출시 조건으로 남겨 둔다. [출시 조건](RELEASE_CHECKLIST.md)
+
+병합 및 최종 CI 상태는 [DEV-12 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-12-membership-benefits)과 [main 실행 이력](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다. DEV-13은 별도 요청 이후 시작한다.

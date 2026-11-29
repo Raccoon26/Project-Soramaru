@@ -29,6 +29,8 @@ const documents = [
   'ARTIST_PUBLISHING_GUIDE.md', 'AUDIO_RECORDING_GUIDE.md', 'AUDIO_ENCODING_GUIDE.md',
   'DAILY_WORD_GUIDE.md', 'OFFICIAL_CONTENT_GUIDE.md', 'SCHEDULED_PUBLISHING_GUIDE.md',
   'OFFICIAL_STORAGE_BUDGET_GUIDE.md',
+  'MEMBERSHIP_CARD_GUIDE.md', 'BADGE_GUIDE.md', 'MESSAGE_CARD_GUIDE.md', 'BENEFIT_AUTOMATION_GUIDE.md',
+  'BENEFIT_COST_MODEL.md',
 ];
 const rows = (filename, pattern) =>
   read(filename).split(/\r?\n/).filter((line) => pattern.test(line))

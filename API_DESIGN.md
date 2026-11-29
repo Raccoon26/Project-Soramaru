@@ -105,3 +105,7 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 ## DEV-11 공식 발행
 
 `GET /v1/official/access`는 가능한 정체성과 범위 및 용량을 반환한다. `GET/POST /v1/official/publications` 및 `GET/PATCH/DELETE /v1/official/publications/:id`는 조회, 초안과 변경에 사용한다. `POST :id/release`, `POST :id/withdraw`를 쓴다. `:id/uploads` 예약 후 `PUT :uploadId/body`, `POST :uploadId/complete`, `GET/DELETE :uploadId`를 지원한다. 변경은 멱등성 키 및 수정 버전을 확인한다. `GET /v1/notices[/:id]`는 활성 회원과 현재 공개 상태를 확인한다. [발행 안내](OFFICIAL_CONTENT_GUIDE.md)
+
+## DEV-12 회원 혜택
+
+회원 경로는 `GET /v1/me/card`, `GET /v1/me/badges[/:id]`, `PUT /v1/me/badges/applied`, `GET /v1/me/message-cards[/:id]`, 상세 읽음 PUT 및 생일 옵트인 GET/PUT이다. 보완 발급은 `POST /v1/me/rewards/sync`를 사용한다. `/v1/official/rewards`에는 초안 조회·생성, 개별 리소스의 대상 예측·버전 PATCH, `/:id/issue`가 있다.

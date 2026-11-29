@@ -15,7 +15,8 @@ const expectedTables = ['schema_migrations',
   'content_operator_grants','official_operator_scopes','official_publications','official_media_pool','media_capacity','media_owner_capacity','media_reservations','media_objects','post_media','content_items',
   'usage_windows','feature_flags','rate_limits','scheduled_jobs','outbox','idempotency_keys','audit_events',
   'notifications','notification_reads','policy_acceptances','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
-  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks','official_audio_inspections','official_track_order','official_publication_audit','official_link_approvals'];
+  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks','official_audio_inspections','official_track_order','official_publication_audit','official_link_approvals',
+  'birthday_card_opt_ins','badge_details','card_templates','card_deliveries','reward_operator_scopes','badge_award_details'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 
@@ -135,6 +136,9 @@ export async function restore(db,envelope,key,journal) {
         .bind(crypt.randomUUID(),entry.memberId,entry.at),
       db.prepare(`INSERT INTO audit_events VALUES (?1,(SELECT id FROM members WHERE id=?2),
         'deletion_replay','completed',?3)`).bind(crypt.randomUUID(),entry.memberId,entry.at),
+      db.prepare('DELETE FROM birthday_card_opt_ins WHERE member_id=?').bind(entry.memberId),
+      db.prepare('DELETE FROM card_deliveries WHERE member_id=?').bind(entry.memberId),
+      db.prepare('DELETE FROM badge_awards WHERE member_id=?').bind(entry.memberId),
     ];
   });
   await db.batch([

@@ -12,6 +12,8 @@ import '../community/composer.dart';
 import '../community/forum.dart';
 import '../membership/controller.dart';
 import '../membership/screens.dart';
+import '../membership/rewards.dart';
+import '../studio/rewards.dart';
 import '../network/api_notice.dart';
 import '../photos/gallery.dart';
 import '../photos/photo_view.dart';
@@ -104,6 +106,15 @@ class NavigationPage extends StatelessWidget {
             n.audio,
             history: screen == Screen.artistSchedule,
           );
+        case Screen.artistRewards when membership != null:
+          return RewardStudio(n);
+        case Screen.membership ||
+                Screen.badges ||
+                Screen.badge ||
+                Screen.cards ||
+                Screen.card
+            when membership != null:
+          return MemberRewardsPage(n, screen, id, key: ValueKey('$screen:$id'));
         case Screen.notices || Screen.notice || Screen.goods:
           return OfficialNotices(n, id: id, linksOnly: screen == Screen.goods);
         case Screen.voiceDetail:
@@ -403,14 +414,6 @@ class NavigationPage extends StatelessWidget {
             builder: (context, _) {
               final profile = membership.profile;
               if (profile == null) return const StateNotice(ViewState.loading);
-              final joined = DateTime.fromMillisecondsSinceEpoch(
-                profile['joinedAt'] as int,
-                isUtc: true,
-              );
-              final days = DateTime.now()
-                  .difference(joined)
-                  .inDays
-                  .clamp(0, 365000);
               return _list([
                 if (n.community case final api?
                     when api.hasPhotos && profile['avatarMediaId'] is String)
@@ -434,11 +437,16 @@ class NavigationPage extends StatelessWidget {
                 Text(profile['nickname'] as String, style: TypeStyles.heading),
                 Text(profile['biography'] as String),
                 Text("会員番号　${profile['memberNumber']}"),
-                Text('入会日　${Ja.date(joined)}'),
-                Text('会員期間　$days日'),
+                MembershipTenure(n),
+                _row(Screen.membership),
                 _row(Screen.editProfile),
+                _row(Screen.badges),
+                _row(Screen.cards),
                 _row(Screen.activity),
+                _row(Screen.favorites),
+                _row(Screen.collections),
                 _row(Screen.devices),
+                _row(Screen.blocks),
               ]);
             },
           );
@@ -615,6 +623,7 @@ class NavigationPage extends StatelessWidget {
               ].contains(membership.snapshot?['role'])) ...[
             _row(Screen.artistPost, icon: Icons.mic_none),
             _row(Screen.artistSchedule, icon: Icons.calendar_month_outlined),
+            _row(Screen.artistRewards, icon: Icons.workspace_premium_outlined),
           ],
           for (final page in [
             Screen.notificationSettings,

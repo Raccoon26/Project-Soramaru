@@ -96,3 +96,7 @@ D1 v13의 playlists와 playlist_tracks에 소유자, 제목·설명, 공개 범�
 ## DEV-11 공식 발행
 
 D1 v14는 스코프, 발행 원장, 공식 풀, 음원 검사, 트랙 표시 순서, 감사, URL 승인 등 7개 테이블을 추가한다. 총 69개 논리 테이블이며 FTS 내부 그림자 테이블은 별도다. Drift v7의 스튜디오 행은 암호문이고 로컬 오디오 청크는 계정 키로 봉인한다.
+
+## DEV-12 회원 혜택
+
+v15는 birthday_card_opt_ins, badge_details, card_templates, card_deliveries, reward_operator_scopes, badge_award_details를 추가한다. 기존 badge_awards 및 applied_badges의 복합키, 회원번호 장부와 D1 이전 14개 체크섬을 유지한다.
