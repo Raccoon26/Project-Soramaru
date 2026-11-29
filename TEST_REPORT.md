@@ -216,6 +216,8 @@ AndroidX Media3 1.4.1의 주요 Maven 아티팩트 7개는 OSV 조회에서 보�
 
 중단 중 로컬 재생 연결을 닫을 때 비동기 예외가 발생하던 문제를 고쳤다. 용량 승인 단계는 기존 대기열의 미수신 파일을 함께 계산하고 동시 요청을 순차 처리한다. Android 출시 Lint가 요구하는 `includeSubdomains=false`를 네트워크 정책에 명시했고, iOS 평문 예외는 앱 내부 디코더가 사용하는 `127.0.0.1`을 지정했다. [Apple ATS](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking) · [Android 네트워크 설정](https://developer.android.com/privacy-and-security/security-config).
 
+PR CI 첫 시도에서는 공식 Maven Central의 HTTP 429로 Android 빌드가 실패했다. 기존 호스트 제한 재시도와 FFmpeg 설치를 유지한다. 별도 시도에서 변조 시험이 임의 암호문 바이트와 고정값의 우연한 일치 또는 파일 덧붙임 위치에 의존한다는 점을 확인했다. 비트 반전과 후행 바이트 검사를 각각 결정적으로 수행하도록 수정했다.
+
 
 동일한 ARM64 디버그 옵션과 클린 소스로 비교한 APK 크기는 DEV-08 105,097,126바이트, DEV-09 109,142,306바이트다. 4,045,180바이트(3.85%) 증가했다. 기존 작업 디렉터리의 증분 APK에는 빌드 갱신 공간이 남아 클린 비교에서 제외했다. PR 최초 API 작업은 러너에 FFmpeg 실행 파일이 없어 테스트 시작 전에 종료됐다. CI는 Ubuntu 공식 패키지로 FFmpeg를 설치한다.
 

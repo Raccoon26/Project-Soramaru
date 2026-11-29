@@ -219,10 +219,11 @@ void main() {
       final expired = await fetch(path);
       expect(expired.statusCode, 404);
       await expired.drain<void>();
-      final io = await file.open(mode: FileMode.append);
-      await io.setPosition(30);
-      await io.writeByte(7);
-      await io.close();
+      final encrypted = await file.readAsBytes();
+      await file.writeAsBytes([...encrypted, 0x58]);
+      expect(await storage.verifyFile(lease, () => true), isFalse);
+      encrypted[30] ^= 1;
+      await file.writeAsBytes(encrypted);
       expect(
         await storage
             .verifyFile(lease, () => true)
