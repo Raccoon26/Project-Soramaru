@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../membership/gateway.dart';
+import '../membership/rewards.dart';
 import '../photos/photo_view.dart';
 import '../navigation/destinations.dart';
 import '../navigation/navigation_app.dart';
@@ -313,6 +314,8 @@ class _ForumObjectState extends State<ForumObject> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(row['nickname'] as String, style: TypeStyles.heading),
+                if (row['badge'] case final Json badge)
+                  AppliedRewardMark(badge),
                 Text(row['biography'] as String),
                 if (widget.id != api.owner) ...[
                   Wrap(
@@ -389,6 +392,10 @@ class ForumCard extends StatelessWidget {
             pinned: post['pinned'] == true,
           ),
           showReactionCounts: false,
+          authorBadge: switch (post['badge']) {
+            final Json badge => AppliedRewardMark(badge),
+            _ => null,
+          },
           officialLabel: post['category'] == 'artist' ? 'そらまる' : '公式',
           onAuthor: () => n.open<void>(Destination(Screen.user, author)),
           onOpen: detail

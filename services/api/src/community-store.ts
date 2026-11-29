@@ -10,6 +10,7 @@ import type { Database,SqlValue } from './platform.ts';
 import { idempotent } from './writes.ts';
 import { banned,postInput } from './community-input.ts';
 import { acceptedComment,memberVisible,postPhotoVisible,postVisible,requestTime,viewer,visibilityCte } from './visibility.ts';
+import {visibleBadges} from './reward-access.ts';
 
 export const actorGuard=`EXISTS (
  SELECT 1 FROM members a JOIN member_sessions s ON s.member_id=a.id
@@ -117,21 +118,26 @@ export class CommunityStore {
       WHERE p.state='approved' AND p.pin_rank>0 AND p.displayed_identity_id IS NOT NULL
       AND (${official})<>'member' AND ${postVisible('p')} ORDER BY p.pin_rank DESC,p.created_at DESC,p.id DESC LIMIT 3`,
       this.now,this.id,...this.visibility,...this.visibility).all<Row>()).results:[];
-    return {items:rows.map(item),pinned:pinRows.map(item),nextCursor};
+    const authors=[...new Set([...rows,...pinRows].map(row=>row.author_id))];
+    const badges=await visibleBadges(this.db,authors,this.now);
+    const expose=(row:Row)=>({...item(row),...(badges.has(row.author_id)?{badge:badges.get(row.author_id)}:{})});
+    return {items:rows.map(expose),pinned:pinRows.map(expose),nextCursor};
   }
 
   async detail(id: string) {
     const row=await query(this.db,`WITH request_clock(t,actor) AS (VALUES (?,?)) SELECT ${fields} ${joined} WHERE p.id=? AND ${postVisible('p')} AND ${actorGuard}`,
       this.now,this.id,...this.visibility,id,...this.visibility,...this.guard).first<Row>();
     if (!row) throw new HttpError(404,'not_found');
-    return item(row);
+    const badge=(await visibleBadges(this.db,[row.author_id],this.now)).get(row.author_id);
+    return {...item(row),...(badge?{badge}:{})};
   }
 
   async member(id: string) {
     const row=await query(this.db,`SELECT member_id AS id,nickname,biography,avatar_media_id AS avatarMediaId FROM member_profiles
       WHERE member_id=? AND ${memberVisible('member_id')}`, id,this.id,this.id).first();
     if (!row) throw new HttpError(404,'not_found');
-    return row;
+    const badge=(await visibleBadges(this.db,[id],this.now)).get(id);
+    return {...row,...(badge?{badge}:{})};
   }
 
   async save(id: string|null, input: Record<string,unknown>, key: string, expected: number|null) {

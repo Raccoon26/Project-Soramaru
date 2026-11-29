@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../membership/gateway.dart';
+import '../membership/rewards.dart';
 import '../navigation/destinations.dart';
 import '../navigation/navigation_app.dart';
 import '../network/api_client.dart';
@@ -436,6 +437,8 @@ class _CommentBoardState extends State<CommentBoard> {
                     if (row['category'] == 'artist' ||
                         row['category'] == 'official')
                       const Text('公式'),
+                    if (row['badge'] case final Json badge)
+                      AppliedRewardMark(badge),
                     Text(whenPosted(row['createdAt'])),
                     if (row['createdAt'] != row['updatedAt'])
                       const Text('編集済み'),

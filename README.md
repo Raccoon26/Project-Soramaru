@@ -113,3 +113,7 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-11 공식 발행
 
 공식 발행과 안내는 [사용자 안내](ARTIST_PUBLISHING_GUIDE.md), [개발 계약](OFFICIAL_CONTENT_GUIDE.md), [비용](OFFICIAL_STORAGE_BUDGET_GUIDE.md)에 기록한다. `DEV11_LOCAL=true` Flutter 통합은 localhost 전용 도구 및 합성 회원을 사용한다.
+
+## DEV-12 회원 혜택
+
+회원증, 배지, 메시지 카드의 흐름과 검증 명령은 [회원증 안내](MEMBERSHIP_CARD_GUIDE.md) 및 [자동 발급 안내](BENEFIT_AUTOMATION_GUIDE.md)를 따른다.

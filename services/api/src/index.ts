@@ -27,8 +27,10 @@ import { backfillSearch,type SearchKind } from './search-index.ts';
 import {handleOfficial,officialTarget} from './official-api.ts';
 import {emitOfficialPublication,pruneRetiredOfficialMedia} from './official-store.ts';
 import {isId} from './platform.ts';
+import {handleRewards,rewardsTarget} from './reward-api.ts';
+import {rewardJobs,rewardTick} from './reward-jobs.ts';
 
-type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'audio' | 'playlist' | 'photo' | 'official' | 'membership' | 'unknown';
+type Operation = 'health' | 'readiness' | 'session' | 'community' | 'discovery' | 'audio' | 'playlist' | 'photo' | 'official' | 'rewards' | 'membership' | 'unknown';
 interface Event {
   requestId: string;
   operation: Operation;
@@ -83,13 +85,14 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
     const audio=membership?audioTarget(url.pathname):null;
     const playlist=membership?playlistTarget(url.pathname):null;
     const official=membership?officialTarget(url.pathname):null;
-    const route=official??audio??playlist??discovery??target??community??photo;
+    const rewards=membership?rewardsTarget(url.pathname):null;
+    const route=rewards??official??audio??playlist??discovery??target??community??photo;
     if (route&&membership) {
-      operation=official?'official':audio?'audio':playlist?'playlist':discovery?'discovery':photo?'photo':community?'community':'membership';
+      operation=rewards?'rewards':official?'official':audio?'audio':playlist?'playlist':discovery?'discovery':photo?'photo':community?'community':'membership';
       if (!route.methods.split(', ').includes(request.method)) {
         return send(failure(new HttpError(405,'method_not_allowed'),id,route.methods));
       }
-      if ((url.search&&!community&&!photo&&!discovery&&!audio&&!playlist)||(['GET','DELETE'].includes(request.method)&&request.body!==null)) {
+      if ((url.search&&!community&&!photo&&!discovery&&!audio&&!playlist&&!rewards)||(['GET','DELETE'].includes(request.method)&&request.body!==null)) {
         return send(failure(new HttpError(400,'invalid_request'),id));
       }
       const now=clock();
@@ -100,7 +103,7 @@ export function createApi(overrides: Partial<Dependencies> = {}) {
           const observed=observeDatabase(env.DB,value=>meta.push(value));
           const activeEnv={...env,DB:observed};
           const scope=network()??'unattributed';
-          const result=official?await handleOfficial(request,url,official,activeEnv,membership,clock,scope):audio?await handleAudio(request,url,audio,activeEnv,membership,now,readReservations,scope):playlist?await handlePlaylists(request,url,playlist,activeEnv,membership,now,scope):discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
+          const result=rewards?await handleRewards(request,url,rewards,activeEnv,membership,now,scope):official?await handleOfficial(request,url,official,activeEnv,membership,clock,scope):audio?await handleAudio(request,url,audio,activeEnv,membership,now,readReservations,scope):playlist?await handlePlaylists(request,url,playlist,activeEnv,membership,now,scope):discovery?await handleDiscovery(request,url,discovery,activeEnv,membership,now,readReservations,scope):photo?await handlePhoto(request,url,photo,activeEnv,membership,clock,readReservations,scope):community
             ? await handleCommunity(request,url,community,activeEnv,membership,now,readReservations,scope)
             : await handleMembership(request,target!,activeEnv,membership,now,readReservations,scope);
           if(result instanceof Response) {
@@ -189,6 +192,13 @@ export default {
     const optional = await query(env.DB,`SELECT count(*) AS open FROM feature_flags
       WHERE (name='scheduled_jobs_enabled' AND enabled=1) OR (name='maintenance_mode' AND enabled=0)`).first<{open:number}>();
     const normal=optional?.open===2&&admission.tier==='normal';
+    if(normal&&window%4===0) await rewardTick(env.DB,now);
+    // Bound D1 subrequests per invocation. One reward job may reconcile eight
+    // members, and routine R2 and discovery maintenance have independent limits.
+    if(normal&&window%4===1) {
+      await runJobs(env.DB,rewardJobs(env.DB),Date.now,1);
+      return;
+    }
     if(normal&&window%4===0) {
       const discovery=await budget.admit('optional-write',{d1Reads:580,d1Writes:130,d1IndexWrites:30},now,['search_enabled','scheduled_jobs_enabled']);
       if(discovery.allowed) await enqueue(env.DB,'maintain_discovery','discovery:'+Math.floor(window/4),{hour:Math.floor(window/4)},now).run();

@@ -274,14 +274,15 @@ export class MembershipStore {
           AND (purpose='avatar' OR (purpose IS NULL AND id=member_profiles.avatar_media_id))))
         AND EXISTS(SELECT 1 FROM member_sessions s JOIN members m ON m.id=s.member_id
           WHERE s.id=?10 AND m.id=?8 AND m.state='active' AND s.expires_at>?7
-            AND s.revoked_at IS NULL AND s.firebase_auth_at>=m.revoked_before)`,
+            AND s.revoked_at IS NULL AND s.firebase_auth_at>=m.revoked_before)
+        RETURNING member_id`,
         nickname,biography,month as number|null,date as number|null,publicCollection?1:0,avatar as string|null,
         this.now,ctx.member.id,version,ctx.session.id),
       query(db,`INSERT INTO membership_audit SELECT ?1,?2,'profile',?2,?3 WHERE changes()=1`,
         crypto.randomUUID(),ctx.member.id,this.now),
       indexedText(db,'member',ctx.member.id,nickname,version+1,true),
     ]);
-    if (rows[0]?.meta.changes!==1) throw new HttpError(409,'conflict');
+    if (rows[0]?.results.length!==1) throw new HttpError(409,'conflict');
   }
 }
 

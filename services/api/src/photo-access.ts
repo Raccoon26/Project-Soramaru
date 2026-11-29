@@ -10,8 +10,9 @@ import { acceptedComment,memberVisible,postPhotoVisible,postVisible,requestTime,
 
 import {audioCoverSource} from './audio-catalog.ts';
 import {officialDue} from './official-authorization.ts';
+import {rewardVisible} from './reward-access.ts';
 
-export type PhotoContext='post'|'profile'|'album'|'comment'|'audio'|'notice';
+export type PhotoContext='post'|'profile'|'album'|'comment'|'audio'|'notice'|'badge'|'card';
 export interface PhotoParent {kind:PhotoContext;id:string}
 export type PhotoVariant='full'|'thumb';
 
@@ -66,6 +67,18 @@ export class PhotoAccess {
         params:[parent.id,this.actor,this.actor],purpose:'avatar',
       };
       case 'audio':return {sql:`${visibilityCte} ${audioCoverSource}`,params:[this.actor,this.now,parent.id],purpose:'gallery'};
+      case 'badge':return {
+        sql:`SELECT d.owner_id AS owner,d.media_id FROM badge_details d JOIN badge_catalog b ON b.id=d.badge_id
+          WHERE b.id=?3 AND b.state='approved' AND ${rewardVisible('d','badge','?1')}
+          AND (d.recipients_public=1 OR EXISTS(SELECT 1 FROM badge_awards a WHERE a.member_id=?2 AND a.badge_id=b.id))`,
+        params:[this.now,this.actor,parent.id],purpose:'gallery',
+      };
+      case 'card':return {
+        sql:`SELECT t.owner_id AS owner,t.media_id FROM card_deliveries d JOIN card_templates t ON t.id=d.template_id
+          WHERE d.id=?3 AND d.member_id=?2 AND t.state='released' AND ${rewardVisible('t','card','?1')}
+          AND (t.kind<>'birthday' OR EXISTS(SELECT 1 FROM birthday_card_opt_ins WHERE member_id=?2))`,
+        params:[this.now,this.actor,parent.id],purpose:'gallery',
+      };
       case 'notice':return {
         sql:`${visibilityCte} SELECT c.publisher_id AS owner,json_extract(op.body,'$.coverId') AS media_id
           FROM content_items c JOIN official_publications op ON op.id=c.id WHERE c.id=? AND c.kind='notice'
@@ -98,6 +111,7 @@ export class PhotoAccess {
   }
 
   async grants(parent:PhotoParent,ids:readonly string[],variant:PhotoVariant,mode:'relay'|'direct',signer?: DirectSigner) {
+    if(mode==='direct'&&(parent.kind==='card'||parent.kind==='badge')) throw new HttpError(403,'access_denied');
     const rows=await this.authorized(parent,ids,variant);
     if(rows.length!==ids.length) throw new HttpError(404,'not_found');
     // A direct URL grants bearer access until its TTL elapses.

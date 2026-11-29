@@ -7,6 +7,7 @@ import { isId,query } from './platform.ts';
 import type { Database,SqlValue,Statement } from './platform.ts';
 import { idempotent } from './writes.ts';
 import { acceptedComment,memberVisible,postVisible,requestTime,viewer,visibilityCte,visibleThread } from './visibility.ts';
+import {visibleBadges} from './reward-access.ts';
 
 export const commentRequestBytes=24_000;
 const stampEnabled="s.state='published' AND s.rights_state IN ('synthetic','approved') AND i.enabled=1";
@@ -119,8 +120,10 @@ export class Interactions {
   }
 
   private async view(rows:Comment[]) {
-    const metrics=await counts(this.db,this.id,this.now,'comment',rows.map(r=>r.id));
+    const authors=[...new Set(rows.flatMap(row=>row.authorId&&!row.removed?[row.authorId]:[]))];
+    const [metrics,badges]=await Promise.all([counts(this.db,this.id,this.now,'comment',rows.map(r=>r.id)),visibleBadges(this.db,authors,this.now)]);
     return rows.map(row=>({...row,removed:row.removed===1,stamp:row.stamp?JSON.parse(row.stamp) as unknown:null,
+      ...(row.authorId&&badges.has(row.authorId)?{badge:badges.get(row.authorId)}:{}),
       ...exposeCounts(metrics.get(row.id)),...(row.removed?{likes:0,liked:false}:{})}));
   }
 

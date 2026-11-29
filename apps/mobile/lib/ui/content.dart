@@ -235,6 +235,7 @@ class PostCard extends StatelessWidget {
     this.onLike,
     this.onAuthor,
     this.officialLabel = '公式サンプル',
+    this.authorBadge,
     this.showReactionCounts = true,
     this.onComment,
     this.onShare,
@@ -245,6 +246,7 @@ class PostCard extends StatelessWidget {
   final VoidCallback? onLike;
   final VoidCallback? onAuthor;
   final String officialLabel;
+  final Widget? authorBadge;
   final bool showReactionCounts;
   final VoidCallback? onComment;
   final VoidCallback? onShare;
@@ -301,6 +303,7 @@ class PostCard extends StatelessWidget {
                                 background: Palette.mutedBlue,
                                 foreground: Palette.link,
                               ),
+                            ?authorBadge,
                           ],
                         ),
                         Text(

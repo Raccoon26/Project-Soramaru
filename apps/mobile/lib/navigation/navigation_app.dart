@@ -337,7 +337,7 @@ class NavigationController {
     if (screen.access == Access.artist &&
         session.role != MemberRole.artist &&
         !(session.role == MemberRole.contentOperator &&
-            screen != Screen.artistRewards)) {
+            (realMembership != null || screen != Screen.artistRewards))) {
       return Screen.restricted.pattern;
     }
     if (screen == Screen.device && realMembership != null) {
@@ -356,6 +356,8 @@ class NavigationController {
             Screen.user,
             Screen.tagged,
             Screen.folder,
+            Screen.badge,
+            Screen.card,
             Screen.voiceDetail,
             Screen.player,
             if (community?.hasPhotos == true) ...[Screen.album, Screen.photo],

@@ -281,6 +281,8 @@ export class MediaStore {
       AND NOT EXISTS(SELECT 1 FROM photo_album_items ai JOIN content_items c ON c.id=ai.album_id WHERE ai.media_id=r.id AND c.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM badge_details d JOIN badge_catalog b ON b.id=d.badge_id WHERE d.media_id=r.id AND b.state<>'retired')
+      AND NOT EXISTS(SELECT 1 FROM card_templates t WHERE t.media_id=r.id AND t.state<>'withdrawn')
       AND NOT EXISTS(SELECT 1 FROM official_publications o WHERE o.id=r.official_publication AND (
         (o.state='draft' AND ?1-o.updated_at<604800000 AND ${session?'0':'1'}) OR
         (o.state='released' AND o.kind='notice' AND json_extract(o.body,'$.coverId')=r.id)))
@@ -338,6 +340,8 @@ export class MediaStore {
       AND NOT EXISTS(SELECT 1 FROM photo_album_items ai JOIN content_items c ON c.id=ai.album_id WHERE ai.media_id=r.id AND c.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM audio_tracks t WHERE t.media_id=r.id)
       AND NOT EXISTS(SELECT 1 FROM audio_catalog a WHERE a.cover_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM badge_details d JOIN badge_catalog b ON b.id=d.badge_id WHERE d.media_id=r.id AND b.state<>'retired')
+      AND NOT EXISTS(SELECT 1 FROM card_templates t WHERE t.media_id=r.id AND t.state<>'withdrawn')
       AND NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached'))
       ORDER BY r.updated_at,r.id LIMIT 5`,cutoff,this.clock()-604800000).all<Reservation>();
     for(const row of found.results) await this.remove(row,'expired');

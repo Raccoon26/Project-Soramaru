@@ -200,22 +200,30 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(studioChannel, null);
       });
-      Future<void> tap(Finder target) async {
+      Future<void> tap(Finder target, bool Function() ready) async {
         await tester.ensureVisible(target);
-        await tester.runAsync(() async {
-          await tester.tap(target);
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-        });
-        await tester.pumpAndSettle(
-          const Duration(milliseconds: 100),
-          EnginePhase.sendSemanticsUpdate,
-          const Duration(seconds: 4),
-        );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
+        await tester.runAsync(() => tester.tap(target));
+        for (var frame = 0; frame < 250; frame++) {
+          await tester.pump(const Duration(milliseconds: 32));
+          if (ready()) return;
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+        }
+        fail('Expected studio state after tapping $target');
       }
+
+      bool shown(String label) => find.text(label).evaluate().isNotEmpty;
+      bool enabled(String label) => find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is ButtonStyleButton && widget.onPressed != null,
+            ),
+          )
+          .evaluate()
+          .isNotEmpty;
 
       try {
         await tester.pumpWidget(
@@ -236,20 +244,27 @@ void main() {
           ),
         );
         for (final (index, keep) in [false, true].indexed) {
-          await tap(find.byType(PopupMenuButton<String>).first);
-          await tap(find.text('録り直す'));
+          await tap(
+            find.byType(PopupMenuButton<String>).first,
+            () => shown('録り直す'),
+          );
+          await tester.pumpAndSettle();
+          await tap(find.text('録り直す'), () => shown('録音中') && enabled('録音を終了'));
           expect(
             operations.where((operation) => operation == 'start').length,
             index + 1,
           );
           expect(find.text('録音中'), findsOneWidget);
-          await tap(find.text('録音を終了'));
+          await tap(find.text('録音を終了'), () => enabled('この音声を使用する'));
           expect(find.text('以前の音声'), findsOneWidget);
           final before = await tester.runAsync(
             () => vault.read(owner, id, 3).expand((chunk) => chunk).toList(),
           );
           expect(before, [7, 8, 9]);
-          await tap(find.text(keep ? 'この音声を使用する' : 'この録音を取り消す'));
+          await tap(
+            find.text(keep ? 'この音声を使用する' : 'この録音を取り消す'),
+            () => enabled('録音する'),
+          );
         }
         final updated = await tester.runAsync(
           () async => (await vault.list(owner)).single,
