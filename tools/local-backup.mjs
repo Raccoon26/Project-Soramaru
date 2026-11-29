@@ -15,7 +15,7 @@ const expectedTables = ['schema_migrations',
   'media_capacity','media_owner_capacity','media_reservations','media_objects','post_media','content_items',
   'usage_windows','feature_flags','rate_limits','scheduled_jobs','outbox','idempotency_keys','audit_events',
   'notifications','notification_reads','policy_acceptances','content_operator_grants','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
-  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents'];
+  'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 

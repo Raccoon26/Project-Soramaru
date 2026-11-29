@@ -104,3 +104,8 @@ Android 에뮬레이터에서는 `flutter run --dart-define=DEV_API_ORIGIN=http:
 ## DEV-09 음성 로컬 검증
 
 FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 합성 VOICE·RADIO를 등록한다. `npm run test:membership`는 실제 로컬 Firebase·Workers·D1·R2 또는 디코드 경계를 함께 시험한다. 음원·로그·캡처·APK는 프로젝트의 무시된 .local 또는 빌드 경로에 둔다. [재생](AUDIO_PLAYBACK_GUIDE.md) · [비용](AUDIO_COST_MODEL.md).
+
+
+## DEV-10
+
+[다운로드](AUDIO_DOWNLOAD_GUIDE.md) · [오프라인 재생](OFFLINE_PLAYBACK_GUIDE.md) · [플레이리스트](PLAYLIST_GUIDE.md) · [용량](LOCAL_STORAGE_GUIDE.md). `node tools/model-downloads.mjs`로 다운로드와 반복 스트리밍의 사용량을 비교한다.

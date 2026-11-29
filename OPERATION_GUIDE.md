@@ -55,3 +55,8 @@ D1 Time Travel 즐겨찾기 지점 및 논리 내보내기(주간 암호화), �
 ## DEV-09 점검
 
 신규 음성 배포 전에 권리·발행자·사용량과 25분/25MiB 상한을 확인한다. 전송 장애 시 저장 객체, D1 참조, media_grants_enabled, Request ID를 확인한다. 회원 데이터나 URL은 운영 티켓에 포함하지 않는다. [비용 제어](COST_CONTROL_GUIDE.md) · [음성 권리](AUDIO_RIGHTS_GUIDE.md).
+
+
+## 다운로드 지원
+
+사용자 요청에만 다운로드한다. 파일 변경·오래된 권리·네트워크 중단은 실패 원인을 구분하며, 장애 조사에서 파일 경로·권리 원문·비밀키를 공유하지 않는다. [저장 안내](LOCAL_STORAGE_GUIDE.md).

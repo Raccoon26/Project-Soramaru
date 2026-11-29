@@ -87,3 +87,8 @@ v9은 `stamp_sets`, `stamp_items`, `comment_media`를 추가하고 신고 종류
 ## D1 v12 음성
 
 audio_catalog가 content_items의 콘텐츠에 공식 정체성·커버·음성 권리를 연결한다. audio_tracks는 콘텐츠별 0~19 순서·AAC 값 및 승인 미디어 FK를 가진다. audio_search_documents는 버전이 맞는 카탈로그의 정규화 제목과 본문·트랙 검색을 제공한다. audio_search_fts는 파생 인덱스다. 게시·권리·세션 상태는 현재 원본으로 확인한다. 검색·최근·컬렉션은 비공개 및 철회 콘텐츠를 숨긴다.
+
+
+## DEV-10 테이블
+
+D1 v13의 playlists와 playlist_tracks에 소유자, 제목·설명, 공개 범위, 위치와 버전 제약을 추가했다. 다운로드와 파트별 상태는 기기에 저장한다. Drift v6의 offline_audio는 설치별 보호 키로 암호화된 목록·권리·설정만 보관한다.

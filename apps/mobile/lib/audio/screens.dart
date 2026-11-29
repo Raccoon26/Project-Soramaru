@@ -12,6 +12,8 @@ import '../navigation/navigation_app.dart';
 import '../photos/photo_view.dart';
 import '../ui/design.dart';
 import 'playback.dart';
+import 'download_screens.dart';
+import 'playlist_screens.dart';
 
 String audioTime(Duration duration) {
   final seconds = duration.inSeconds;
@@ -322,6 +324,23 @@ class _AudioDetailsPageState extends State<AudioDetailsPage> {
                 ),
               ],
             ),
+            if (widget.navigation.downloads case final downloads?
+                when tracks.isNotEmpty)
+              AudioDownloadActions(
+                downloads,
+                tracks.map((track) => track.id).toList(),
+                allowed: data['downloadAllowed'] == 1,
+              ),
+            if (tracks.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => addToPlaylist(
+                  context,
+                  api,
+                  tracks.map((track) => track.id).toList(),
+                ),
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('プレイリストに追加'),
+              ),
             if (tracks.isEmpty) const Text('再生できるトラックはありません。'),
             if (playback == null && tracks.isNotEmpty)
               const Text('この端末では音声再生を利用できません。'),
@@ -334,7 +353,19 @@ class _AudioDetailsPageState extends State<AudioDetailsPage> {
                 ),
                 leading: const Icon(Icons.audiotrack),
                 onTap: playback == null ? null : () => open(index),
-                trailing: const Icon(Icons.play_arrow),
+                trailing:
+                    data['downloadAllowed'] == 1 &&
+                        widget.navigation.downloads != null
+                    ? IconButton(
+                        tooltip: 'このトラックをダウンロード',
+                        icon: const Icon(Icons.download),
+                        onPressed: () => requestAudioDownload(
+                          context,
+                          widget.navigation.downloads!,
+                          [tracks[index].id],
+                        ),
+                      )
+                    : const Icon(Icons.play_arrow),
               ),
           ],
         ),
@@ -412,8 +443,12 @@ class AudioMiniPlayer extends StatelessWidget {
 }
 
 class AudioPlayerPage extends StatefulWidget {
-  const AudioPlayerPage(this.navigation, this.id, {super.key});
-  final NavigationController navigation;
+  const AudioPlayerPage(this.navigation, this.id, {super.key})
+    : offlineAudio = null;
+  const AudioPlayerPage.offline(this.offlineAudio, this.id, {super.key})
+    : navigation = null;
+  final NavigationController? navigation;
+  final AudioPlayback? offlineAudio;
   final String id;
   @override
   State<AudioPlayerPage> createState() => _AudioPlayerPageState();
@@ -425,7 +460,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final audio = widget.navigation.audio;
+    final audio = widget.navigation?.audio ?? widget.offlineAudio;
     return Theme(
       data: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -445,7 +480,8 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           leading: IconButton(
             tooltip: '閉じる',
             icon: const Icon(Icons.close),
-            onPressed: widget.navigation.back,
+            onPressed:
+                widget.navigation?.back ?? () => Navigator.maybePop(context),
           ),
         ),
         body: SafeArea(
@@ -480,10 +516,13 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     return ListView(
       padding: const EdgeInsets.all(Space.edge),
       children: [
-        _AudioCover(widget.navigation.community!, {
-          'id': title.id,
-          'coverId': title.coverId,
-        }),
+        if (widget.navigation?.community case final api?)
+          _AudioCover(api, {'id': title.id, 'coverId': title.coverId})
+        else
+          const Padding(
+            padding: EdgeInsets.all(Space.lg),
+            child: Icon(Icons.download_done, size: 56),
+          ),
         const SizedBox(height: Space.lg),
         Text(
           track.title,

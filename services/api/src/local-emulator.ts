@@ -1,6 +1,7 @@
 import worker,{createApi} from './index.ts';
 import { demoProject,emulatorVerifier } from './firebase.ts';
 import type { ProviderStatus } from './firebase.ts';
+import {localOfflineSigner} from './offline-rights.ts';
 import type { Env } from './platform.ts';
 
 interface LocalBindings extends Env { AUTH_SESSION_KEY?: string }
@@ -38,7 +39,8 @@ export default {
     if (!provisioned||provisioned.value!==secret) {
       const bytes=Uint8Array.from(secret.match(/../g)??[],x=>Number.parseInt(x,16));
       const key=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
-      provisioned={value:secret,api:createApi({membership:{verify,key,async sendCode(kind,value) {
+      const offlineSigner=await localOfflineSigner(key);
+      provisioned={value:secret,api:createApi({membership:{verify,key,offlineSigner,async sendCode(kind,value) {
         const result=await firebase('sendOobCode',{
           requestType:kind==='verify'?'VERIFY_EMAIL':'PASSWORD_RESET',
           ...(kind==='verify'?{idToken:value}:{email:value}),

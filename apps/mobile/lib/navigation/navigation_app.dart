@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/playback.dart';
+import '../audio/downloads.dart';
 import '../audio/screens.dart' show AudioMiniPlayer;
 import '../community/community.dart';
 import '../community/drafts.dart';
@@ -76,6 +77,7 @@ final navigationProvider = Provider<NavigationController>((ref) {
     generation: generation,
     realMembership: member,
     audio: ref.read(audioPlaybackProvider),
+    downloads: ref.read(downloadsProvider),
     community: member == null || drafts == null
         ? null
         : Community(member, drafts),
@@ -106,6 +108,7 @@ class NavigationController {
     this.realMembership,
     this.community,
     this.audio,
+    this.downloads,
   }) {
     final initial = initialExternalLink == null
         ? (realMembership == null ? Screen.feed.pattern : Screen.login.pattern)
@@ -158,6 +161,7 @@ class NavigationController {
   final MembershipController? realMembership;
   final Community? community;
   final AudioPlayback? audio;
+  final Downloads? downloads;
   Draft? composing;
   List<String>? choosingTags;
   SelectionRequest? selectingPhotos;

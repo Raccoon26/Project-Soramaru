@@ -14,3 +14,8 @@ Drift v5는 기존 초안 DB에 AES-GCM 위치 테이블을 추가한다. 키는
 Android는 Media3 1.4.1에서 8~30초, 1MiB를 네이티브 버퍼 목표로 사용한다. iOS는 24초 앞으로 읽기를 요청하며 실제 버퍼는 AVPlayer가 결정한다. 전체 음원을 Dart에 보관하지 않으며 별도 음원 파일 캐시·프록시·오프라인 저장을 활성화하지 않는다. 커버는 기존 계정별 사진 캐시를 사용한다. 실제 메모리와 끊김은 플랫폼 시험에서 확인한다.
 
 세 Dart 플러그인은 MIT다. 안드로이드의 AndroidX Media3에는 Apache-2.0이 적용된다. DEV-09 검토에서 플러그인 지정 Media3를 강제 교체하지 않았다. FFmpeg는 합성 검증 도구다. 기존 Maven Central 429 재시도 정책을 유지하고 비공식 미러를 추가하지 않았다. [Media3 릴리스](https://developer.android.com/jetpack/androidx/releases/media3).
+
+
+## DEV-10 오디오 세션
+
+온라인과 로컬 재생은 같은 OS 세션을 사용한다. 기기 사본의 만료·철회·계정 전환 시 로컬 Range 연결과 오디오 소스를 해제한다. 네이티브 잠금 화면 및 실제 Wi-Fi 전환은 실기기 검증에 남는다.

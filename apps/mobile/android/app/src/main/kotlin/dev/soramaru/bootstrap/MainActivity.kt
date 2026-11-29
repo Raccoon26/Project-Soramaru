@@ -1,5 +1,8 @@
 package dev.soramaru.bootstrap
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.StatFs
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
@@ -16,6 +19,17 @@ import kotlin.math.roundToInt
 class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/offline")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "status") {
+                    result.notImplemented()
+                } else {
+                    val manager = getSystemService(ConnectivityManager::class.java)
+                    val network = manager?.getNetworkCapabilities(manager.activeNetwork)
+                    val wifi = network?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                    result.success(mapOf("wifi" to wifi, "available" to StatFs(filesDir.path).availableBytes))
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/photos")
             .setMethodCallHandler { call, result ->
                 if (call.method != "convertHeic") {

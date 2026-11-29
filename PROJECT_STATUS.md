@@ -91,3 +91,12 @@ DEV-08 **COMPLETE**의 기준은 [PR #10](https://github.com/Raccoon26/Project-S
 - Flutter C03/C04/C05에 목록·상세와 공동 플레이어를 연결했다. 별도 재생 화면과 하단 미니를 공유하고 로컬 위치를 암호화한다.
 - 로컬 실측과 미검증을 [테스트 보고](TEST_REPORT.md)에, 사용량과 발행 목표를 [음성 비용](AUDIO_COST_MODEL.md)에 기록한다. 외부 출시·권리·다운로드·실제 아티스트 발행은 해당 승인과 후속 DEV에 연결한다.
 - 운영 서비스·계정·유료 리소스를 생성한 내역이 없고 서버 운영비 증분은 0엔이다. Android 실제 네이티브 재생 및 iOS 빌드는 출시 검증에 남는다. [DEV-09 PR와 병합](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-09-audio-playback) · [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain).
+
+
+## DEV-10 다운로드와 플레이리스트
+
+DEV-09 **COMPLETE**는 [PR #11](https://github.com/Raccoon26/Project-Soramaru/pull/11) 병합 커밋 `033c78d01bc1191672c553630d9d64366cf84cb0`과 [최종 CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46151551728)로 확인했다. DEV-10 브랜치는 `dev/dev-10-downloads-playlists`다.
+
+DEV-10에 보호 다운로드, 권리 임대, 암호화 로컬 저장·재생 및 플레이리스트를 연결했다. 운영 리소스는 추가하지 않았다. 로컬 검증 결과와 플랫폼별 남은 확인은 [시험 보고](TEST_REPORT.md)에, 병합 여부는 [DEV-10 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-10-downloads-playlists)에 기록한다.
+
+로컬 API 63건, Flutter 195건과 별도 실연결 2건, D1 v13 및 Drift v6, 암호화 복원과 ARM64 APK v2 서명을 확인했다. Android 에뮬레이터는 ADB에서 오프라인이었다. Android/iOS 네이티브 재생 및 실제 콘텐츠 권리와 운영 검증은 [출시 조건](RELEASE_CHECKLIST.md)에 남긴다. GitHub CI와 최종 합류 결과는 [main 실행 이력](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다.

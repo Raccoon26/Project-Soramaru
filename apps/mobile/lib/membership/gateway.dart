@@ -34,6 +34,7 @@ class MembershipFailure implements Exception {
     'device_limit' => '登録できる端末数の上限に達しています。',
     'conflict' => '内容が更新されました。読み込み直してからお試しください。',
     'invalid_request' => '入力内容をご確認ください。',
+    'storage_limit' => 'ダウンロードに必要な空き容量がありません。',
     'access_denied' => 'この操作を行う権限がありません。',
     _ => '接続できませんでした。時間をおいてお試しください。',
   };
@@ -122,18 +123,30 @@ abstract interface class PhotoGateway {
 typedef AudioConnection = ({Uri uri, Map<String, String> headers});
 
 abstract interface class AudioGateway {
-  AudioConnection audioConnection(String track, String token, String session);
+  AudioConnection audioConnection(
+    String track,
+    String token,
+    String session, {
+    bool download = false,
+  });
 }
 
 class LoopbackMembership
     implements MembershipGateway, PhotoGateway, AudioGateway {
   @override
-  AudioConnection audioConnection(String track, String token, String session) {
+  AudioConnection audioConnection(
+    String track,
+    String token,
+    String session, {
+    bool download = false,
+  }) {
     if (!RegExp(r'^[0-9a-f-]{36}$').hasMatch(track)) {
       throw const MembershipFailure('invalid_request', 400);
     }
     return (
-      uri: _worker.replace(path: '/v1/audio/$track/stream'),
+      uri: _worker.replace(
+        path: '/v1/audio/$track/${download ? 'download' : 'stream'}',
+      ),
       headers: {'Authorization': 'Bearer $token', 'X-App-Session': session},
     );
   }
@@ -279,7 +292,7 @@ class LoopbackMembership
         target.hasScheme ||
         target.hasFragment ||
         !RegExp(
-          r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/grant|content/[0-9a-f-]{36})|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
+          r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/(?:grant|download-grant)|content/[0-9a-f-]{36}|download-rights/renew)|playlists(?:/[0-9a-f-]{36}(?:/tracks)?)?|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
         ).hasMatch(target.path) ||
         (target.hasQuery &&
             !{
@@ -291,6 +304,7 @@ class LoopbackMembership
               '/v1/me/blocks',
               '/v1/me/recents',
               '/v1/favorites',
+              '/v1/playlists',
             }.contains(target.path) &&
             !RegExp(
               r'^/v1/(?:content/(?:voice|radio|word)|posts/[0-9a-f-]{36}/comments|gallery/[0-9a-f-]{36}/collectors|collections/[0-9a-f-]{36})$',

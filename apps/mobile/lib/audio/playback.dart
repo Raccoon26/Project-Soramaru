@@ -10,6 +10,7 @@ import 'package:just_audio/just_audio.dart' as engine;
 import '../community/drafts.dart';
 import '../membership/controller.dart';
 import '../membership/gateway.dart';
+import 'downloads.dart';
 
 typedef AudioTrack = ({String id, String title, int durationMs, int version});
 typedef AudioTitle = ({
@@ -38,7 +39,7 @@ enum PlaybackPhase {
 final audioPlaybackProvider = Provider<AudioPlayback?>((ref) => null);
 
 class AudioPlayback extends ChangeNotifier {
-  AudioPlayback(this._member, this._store)
+  AudioPlayback(this._member, this._store, {this.downloads})
     : _player = engine.AudioPlayer(
         useProxyForRequestHeaders: false,
         handleInterruptions: false,
@@ -66,13 +67,21 @@ class AudioPlayback extends ChangeNotifier {
             minPeriod: const Duration(milliseconds: 500),
           )
           .listen((value) {
-            if (_current == null || _switching) return;
+            final track = _current;
+            if (track == null || _switching) return;
+            if (_localSource &&
+                downloads?.isPlayable(track.id, track.version) != true) {
+              _problem(const MembershipFailure('not_found', 404));
+              return;
+            }
             _position = value;
             _emit();
           }),
     ]);
   }
 
+  final Downloads? downloads;
+  bool _localSource = false;
   final MembershipController _member;
   final DraftRepository _store;
   final engine.AudioPlayer _player;
@@ -125,8 +134,7 @@ class AudioPlayback extends ChangeNotifier {
       !_disposed &&
       epoch == _epoch &&
       _owner != null &&
-      _owner == _member.memberId &&
-      _member.phase == MemberPhase.active;
+      _owner == _member.offlineOwner;
 
   Future<void> _run(Future<void> Function() operation) {
     final next = _operations.then((_) => operation());
@@ -169,22 +177,19 @@ class AudioPlayback extends ChangeNotifier {
   }
 
   Future<void> open(AudioTitle item, int selected) {
-    final owner = _member.memberId;
-    if (owner == null ||
-        _member.phase != MemberPhase.active ||
-        selected < 0 ||
-        selected >= item.tracks.length) {
+    final owner = _member.offlineOwner;
+    if (owner == null || selected < 0 || selected >= item.tracks.length) {
       return Future.value();
     }
     final epoch = ++_epoch;
     return _run(() async {
-      if (_disposed || epoch != _epoch || owner != _member.memberId) return;
+      if (_disposed || epoch != _epoch || owner != _member.offlineOwner) return;
       await _savePosition();
       _stopTimers();
       _switching = true;
       _sourceReady = false;
       await _player.stop();
-      if (_disposed || epoch != _epoch || owner != _member.memberId) return;
+      if (_disposed || epoch != _epoch || owner != _member.offlineOwner) return;
       _owner = owner;
       _title = item;
       _order = List<int>.generate(item.tracks.length, (index) => index);
@@ -206,10 +211,22 @@ class AudioPlayback extends ChangeNotifier {
     try {
       final session = await (_initializing ??= _initialize());
       if (!_valid(epoch)) return;
-      await _authorize(current);
+      await downloads?.proxy.close();
+      final local = await downloads?.source(current.id, current.version);
       if (!_valid(epoch)) return;
-      final connection = await _member.audioConnection(current.id);
-      if (!_valid(epoch)) return;
+      _localSource = local != null;
+      final AudioConnection connection;
+      if (local != null) {
+        connection = (uri: local, headers: const {});
+      } else {
+        if (_member.phase != MemberPhase.active) {
+          throw const MembershipFailure('not_found', 404);
+        }
+        await _authorize(current);
+        if (!_valid(epoch)) return;
+        connection = await _member.audioConnection(current.id);
+        if (!_valid(epoch)) return;
+      }
       if (restore) {
         final saved = await _store
             .audioPosition(_owner!, current.id, current.version)
@@ -248,9 +265,17 @@ class AudioPlayback extends ChangeNotifier {
   }
 
   Future<void> _authorize(AudioTrack current) async {
+    if (_localSource) {
+      if (_member.phase == MemberPhase.active) {
+        await downloads?.renew(track: current.id);
+      }
+      if (downloads?.isPlayable(current.id, current.version) != true) {
+        throw const MembershipFailure('not_found', 404);
+      }
+      return;
+    }
     final reply = await _member.community('/v1/audio/${current.id}/grant');
     if (reply['trackId'] != current.id ||
-        reply['contentId'] != _title?.id ||
         reply['version'] != current.version ||
         reply['mode'] != 'relay') {
       throw const MembershipFailure('not_found', 404);
@@ -493,6 +518,7 @@ class AudioPlayback extends ChangeNotifier {
         error is MembershipFailure &&
         const [401, 403, 404].contains(error.status);
     _wantPlay = false;
+    _localSource = false;
     _sourceReady = false;
     _stopTimers();
     unawaited(_discardSource().catchError((Object _) {}));
@@ -559,7 +585,7 @@ class AudioPlayback extends ChangeNotifier {
 
   void _accountChanged() {
     if (_owner == null) return;
-    if (_member.memberId != _owner || _member.phase != MemberPhase.active) {
+    if (_member.offlineOwner != _owner) {
       unawaited(close(keepPosition: false));
     }
   }
@@ -567,6 +593,7 @@ class AudioPlayback extends ChangeNotifier {
   Future<void> _discardSource() async {
     await _player.stop();
     await _player.clearAudioSources();
+    await downloads?.proxy.close();
   }
 
   Future<void> close({bool keepPosition = true}) async {
@@ -576,6 +603,8 @@ class AudioPlayback extends ChangeNotifier {
     _wantPlay = false;
     _resumeAfterInterruption = false;
     _owner = null;
+    _localSource = false;
+    unawaited(downloads?.proxy.close());
     _title = null;
     _order = [];
     _index = 0;

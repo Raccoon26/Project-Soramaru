@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/screens.dart';
+import '../audio/download_screens.dart';
+import '../audio/playlist_screens.dart';
 import '../community/comments.dart';
 import '../community/collections.dart';
 import '../community/discovery.dart';
@@ -95,8 +97,10 @@ class NavigationPage extends StatelessWidget {
           return AudioCatalogPage(n, today: true);
         case Screen.voiceDetail:
           return AudioDetailsPage(n, id!, key: ValueKey(id));
-        case Screen.playlist || Screen.downloads:
-          return const Center(child: Text('準備中です。'));
+        case Screen.playlist:
+          return PlaylistPage(n);
+        case Screen.downloads:
+          return DownloadPage(n);
         case Screen.gallery when n.community!.hasPhotos:
           return GalleryPage(n);
         case Screen.album when n.community!.hasPhotos:

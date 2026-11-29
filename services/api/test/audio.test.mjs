@@ -4,6 +4,7 @@ import test from 'node:test';
 import {createAudio,seedAudio,syntheticArtist,syntheticRadio,syntheticTrack,syntheticVoice} from '../../../tools/audio-fixtures.mjs';
 import {backup,backupKey,restore} from '../../../tools/local-backup.mjs';
 import {migrate,migrations,simulator} from '../../../tools/local-backend.mjs';
+import {localOfflineSigner} from '../src/offline-rights.ts';
 import {audioRange} from '../src/audio-api.ts';
 import {inspectAudio} from '../src/audio-format.ts';
 import {createApi} from '../src/index.ts';
@@ -42,17 +43,18 @@ async function withAudio(callback) {
   const runtime=simulator();
   try {
     const DB=await runtime.getD1Database('DB'),files=await migrations();
-    assert.equal(await migrate(DB,files.slice(0,11)),11);
+    assert.equal(await migrate(DB,files.slice(0,12)),12);
     const before=await DB.prepare('SELECT checksum FROM schema_migrations ORDER BY version').all();
-    assert.equal(await migrate(DB),12);
-    const after=await DB.prepare('SELECT checksum FROM schema_migrations WHERE version<=11 ORDER BY version').all();
+    assert.equal(await migrate(DB),13);
+    const after=await DB.prepare('SELECT checksum FROM schema_migrations WHERE version<=12 ORDER BY version').all();
     assert.deepEqual(after.results,before.results);
     const env={DB,APP_ENV:'test',PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await runtime.getR2Bucket('QUARANTINE')};
     await seedAudio(env,clock);
     const key=await crypto.subtle.importKey('raw',crypto.getRandomValues(new Uint8Array(32)),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+    const offlineSigner=await localOfflineSigner(key);
     const logs=[],tokens=new Map();
     let now=clock;
-    const api=createApi({clock:()=>now,log:e=>logs.push(e),membership:{verify:async token=>tokens.get(token)??null,key,sendCode:async()=>{}}});
+    const api=createApi({clock:()=>now,log:e=>logs.push(e),membership:{verify:async token=>tokens.get(token)??null,key,offlineSigner,sendCode:async()=>{}}});
     async function member(label) {
       const token=nonce(),identity={uid:'fixture-audio-'+label,verifiedEmail:true,authAt:clock-1000};
       tokens.set(token,identity);
@@ -196,4 +198,60 @@ test('encrypted D1 restore rebuilds audio trigram index and replays content dele
   } finally {
     await target.dispose();
   }
+}));
+
+
+test('offline grant and real resume require independent download rights',()=>withAudio(async({DB,ask,member})=>{
+  const user=await member('音声保管'),path='/v1/audio/'+syntheticTrack;
+  const grant=()=>ask(user,path+'/download-grant','POST',{}, {install:nonce()});
+  assert.equal((await grant()).status,404);
+  assert.equal((await ask(user,path+'/stream','HEAD')).status,200);
+  await query(DB,'UPDATE audio_catalog SET stream_allowed=0,download_allowed=1 WHERE content_id=?',syntheticVoice).run();
+  const issued=await grant();
+  assert.equal(issued.status,200);
+  const data=await issued.json(),right=data.items[0];
+  const payload=globalThis.Buffer.from(right.payload,'base64url'),claims=JSON.parse(payload.toString());
+  const key=await crypto.subtle.importKey('raw',globalThis.Buffer.from(data.publicKey,'base64url'),{name:'Ed25519'},false,['verify']);
+  assert.equal(await crypto.subtle.verify('Ed25519',key,globalThis.Buffer.from(right.signature,'base64url'),payload),true);
+  assert.equal(claims.session,user.sessionId);
+  assert.equal(claims.member,user.id);
+  assert.equal(claims.trackId,syntheticTrack);
+  assert.equal((await ask(user,path+'/stream','HEAD')).status,404);
+  const head=await ask(user,path+'/download','HEAD');
+  assert.equal(head.status,200);
+  assert.equal(Number(head.headers.get('content-length')),claims.bytes);
+  const partial=await ask(user,path+'/download','GET',{range:'bytes=700-', 'if-match':'"'+claims.sha256+'"'});
+  assert.equal(partial.status,206);
+  assert.equal((await partial.arrayBuffer()).byteLength,claims.bytes-700);
+  assert.equal((await ask(user,path+'/download','GET',{'if-match':'"older"'})).status,409);
+  const renewed=await ask(user,'/v1/audio/download-rights/renew','POST',{}, {install:nonce(),trackIds:[syntheticTrack,syntheticRadio]});
+  assert.equal(renewed.status,200);
+  assert.deepEqual((await renewed.json()).unavailable,[syntheticRadio]);
+  await query(DB,"UPDATE feature_flags SET enabled=0 WHERE name='downloads_enabled'").run();
+  assert.equal((await grant()).status,503);
+  assert.equal((await ask(user,path+'/download','HEAD')).status,503);
+}));
+
+test('playlists use ownership, visibility and one atomic optimistic track update',()=>withAudio(async({DB,ask,member})=>{
+  const owner=await member('順序の整理役'),visitor=await member('順序の閲覧者');
+  const id=crypto.randomUUID(),path='/v1/playlists/'+id,other=syntheticTrack.slice(0,-1)+'2';
+  const args={id,title:'個人プレイリスト'};
+  assert.equal((await ask(owner,'/v1/playlists','POST',{},args)).status,201);
+  assert.equal((await ask(owner,'/v1/playlists','POST',{},args)).status,201);
+  assert.equal((await ask(visitor,path)).status,404);
+  assert.equal((await ask(visitor,path,'DELETE',{'if-match':'"1"'})).status,409);
+  const one=ask(owner,path+'/tracks','PATCH',{'if-match':'"1"'},{trackIds:[syntheticTrack,other]});
+  const two=ask(owner,path+'/tracks','PATCH',{'if-match':'"1"'},{trackIds:[other,syntheticTrack]});
+  assert.deepEqual((await Promise.all([one,two])).map(result=>result.status).sort(),[200,409]);
+  const list=await (await ask(owner,path)).json();
+  assert.equal(list.version,2);
+  assert.equal(list.tracks.length,2);
+  assert.equal((await ask(owner,path,'PATCH',{'if-match':'"2"'},{title:list.title,visibility:'members'})).status,200);
+  assert.equal((await ask(visitor,path)).status,200);
+  await query(DB,'INSERT INTO blocks(blocker_id,blocked_id,created_at) VALUES (?,?,?)',owner.id,visitor.id,clock).run();
+  assert.equal((await ask(visitor,path)).status,404);
+  await query(DB,"UPDATE audio_catalog SET rights_state='withdrawn' WHERE content_id=?",syntheticVoice).run();
+  assert.deepEqual((await (await ask(owner,path)).json()).tracks,[]);
+  assert.equal((await ask(owner,path,'DELETE',{'if-match':'"3"'})).status,204);
+  assert.equal((await ask(owner,path)).status,404);
 }));

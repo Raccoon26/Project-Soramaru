@@ -9,9 +9,12 @@ import { MembershipStore,inputText } from './membership-store.ts';
 import { policyDocuments,policyVersion } from './membership-policy.ts';
 import type { FirebaseVerifier } from './firebase.ts';
 
+import type { OfflineSigner } from './offline-rights.ts';
+
 export interface MembershipDependencies {
   verify: FirebaseVerifier;
   key: CryptoKey;
+  offlineSigner?:OfflineSigner;
   sendCode: (kind: 'verify'|'reset', tokenOrEmail: string) => Promise<void>;
 }
 

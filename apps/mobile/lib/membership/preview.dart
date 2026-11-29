@@ -5,6 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/playback.dart';
+import '../audio/downloads.dart';
+import '../audio/offline_storage.dart';
+import '../audio/download_screens.dart';
+import '../ui/design.dart';
 import '../community/drafts.dart';
 import '../navigation/navigation_app.dart';
 import '../navigation/session.dart';
@@ -22,6 +26,7 @@ class _MembershipPreviewState extends State<MembershipPreview>
   MembershipController? _controller;
   DraftRepository? _drafts;
   AudioPlayback? _audio;
+  Downloads? _downloads;
 
   @override
   void initState() {
@@ -38,12 +43,18 @@ class _MembershipPreviewState extends State<MembershipPreview>
         LoopbackMembership(setting.isEmpty ? defaultHost : setting),
         OSVault(),
         purgeDrafts: drafts.purge,
+        purgeDownloads: (owner) async => _downloads?.purge(owner),
         hasDrafts: (owner) async => (await drafts.list(owner)).isNotEmpty,
       );
       _controller = value;
       if (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS) {
-        _audio = AudioPlayback(value, drafts);
+        final downloads = Downloads(
+          value,
+          OfflineStorage.local(drafts.database),
+        );
+        _downloads = downloads;
+        _audio = AudioPlayback(value, drafts, downloads: downloads);
         WidgetsBinding.instance.addObserver(this);
       }
       unawaited(value.restore());
@@ -54,6 +65,10 @@ class _MembershipPreviewState extends State<MembershipPreview>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.paused) {
+      _downloads?.lifecycle(state == AppLifecycleState.resumed);
+    }
     if (_audio case final audio? when state == AppLifecycleState.paused) {
       unawaited(audio.savePosition());
     }
@@ -63,6 +78,7 @@ class _MembershipPreviewState extends State<MembershipPreview>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _audio?.dispose();
+    _downloads?.dispose();
     _controller?.dispose();
     if (_drafts case final drafts?) unawaited(drafts.close());
     super.dispose();
@@ -80,10 +96,22 @@ class _MembershipPreviewState extends State<MembershipPreview>
       overrides: [
         membershipProvider.overrideWithValue(controller),
         audioPlaybackProvider.overrideWithValue(_audio),
+        downloadsProvider.overrideWithValue(_downloads),
         draftRepositoryProvider.overrideWithValue(_drafts),
         demoSessionProvider.overrideWith(() => EmulatorIdentity(controller)),
       ],
-      child: const NavigationApp(),
+      child: _downloads == null || _audio == null
+          ? const NavigationApp()
+          : ListenableBuilder(
+              listenable: Listenable.merge([controller, _downloads]),
+              builder: (context, _) => _downloads!.canOpenOffline
+                  ? MaterialApp(
+                      theme: soramaruTheme(),
+                      locale: const Locale('ja'),
+                      home: OfflineAudioHome(_downloads!, _audio!),
+                    )
+                  : const NavigationApp(),
+            ),
     );
   }
 }
