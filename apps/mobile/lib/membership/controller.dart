@@ -294,6 +294,31 @@ class MembershipController extends ChangeNotifier {
     return _call(path, method: method, body: body, headers: headers);
   }
 
+  String newDeletionReceipt() => _random();
+
+  Future<void> deleteAccount(
+    String email,
+    String password,
+    String receipt,
+  ) async {
+    final epoch = _epoch;
+    final session = _session;
+    if (session == null) {
+      throw const MembershipFailure('authentication_required');
+    }
+    final identity = await gateway.signIn(email, password);
+    _requireEpoch(epoch);
+    await gateway.api(
+      '/v1/me/deletion-requests',
+      method: 'POST',
+      idToken: identity.idToken,
+      appSession: session,
+      body: {'confirm': true, 'receipt': receipt},
+    );
+    _requireEpoch(epoch);
+    await clear(MemberPhase.deleting);
+  }
+
   Future<AudioConnection> audioConnection(
     String track, {
     bool download = false,

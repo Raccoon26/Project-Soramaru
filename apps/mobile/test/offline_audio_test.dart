@@ -45,7 +45,7 @@ Future<(OfflineLease, String)> signed(
     jsonEncode({
       'iss': 'soramaru-offline-local',
       'scope': 'audio-download',
-      'policy': '2026-11-dev-1',
+      'policy': memberPolicyVersion,
       'kid': 'fixture-public',
       'member': owner,
       'session': session,

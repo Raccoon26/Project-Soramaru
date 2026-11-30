@@ -16,7 +16,9 @@ const expectedTables = ['schema_migrations',
   'usage_windows','feature_flags','rate_limits','scheduled_jobs','outbox','idempotency_keys','audit_events',
   'notifications','notification_reads','policy_acceptances','membership_audit','community_reports','photo_albums','photo_album_items','stamp_sets','stamp_items','comment_media','search_documents','favorite_posts','favorite_members','favorite_tags',
   'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks','official_audio_inspections','official_track_order','official_publication_audit','official_link_approvals',
-  'birthday_card_opt_ins','badge_details','card_templates','card_deliveries','reward_operator_scopes','badge_award_details'];
+  'birthday_card_opt_ins','badge_details','card_templates','card_deliveries','reward_operator_scopes','badge_award_details',
+  'notification_entries','notification_watermarks','notification_preferences','personal_notices','push_installations',
+  'push_attempts','support_tickets','deletion_progress'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 
@@ -96,7 +98,7 @@ export async function restore(db,envelope,key,journal) {
     (!statement.startsWith('CREATE TABLE community_reports(')||statement.includes("'member','comment'")));
   const alter=sql.filter(statement=>/^ALTER TABLE /.test(statement)&&!/^ALTER TABLE community_reports RENAME TO /.test(statement));
   const virtual = sql.filter(statement => /^CREATE VIRTUAL TABLE /.test(statement));
-  const attach = sql.filter(statement => /^CREATE (?:(?:UNIQUE )?INDEX|TRIGGER|VIEW) /.test(statement));
+  const attach = [...new Set(sql.filter(statement => /^CREATE (?:(?:UNIQUE )?INDEX|TRIGGER|VIEW) /.test(statement)))];
   const records = expectedTables.flatMap(table => {
     const rows = saved.tables[table];
     if (!Array.isArray(rows) || rows.length > maxRows) throw new Error('Invalid snapshot records');
@@ -107,6 +109,15 @@ export async function restore(db,envelope,key,journal) {
         ') VALUES (' + columns.map(() => '?').join(',') + ')').bind(...columns.map(column => row[column]));
     });
   });
+  const sequenceFloor=saved.tables.notification_watermarks.reduce((max,row)=>Math.max(max,row.sequence),0);
+  const latestSequence=saved.tables.notification_entries.reduce((max,row)=>Math.max(max,row.sequence),0);
+  const marker=crypt.randomUUID();
+  const preserveSequence=sequenceFloor>latestSequence?[
+    db.prepare("INSERT INTO notifications(id,recipient_id,event_kind,target_kind,target_id,dedupe_key,created_at) VALUES (?,NULL,'restore','restore',?,?,?)")
+      .bind(marker,marker,'restore:'+marker,saved.at),
+    db.prepare('INSERT INTO notification_entries(sequence,notification_id) VALUES (?,?)').bind(sequenceFloor,marker),
+    db.prepare('DELETE FROM notifications WHERE id=?').bind(marker),
+  ]:[];
   const deletion = journal.entries.flatMap(entry => {
     if (!Number.isSafeInteger(entry.at) || entry.at < 1 || entry.at > journal.through) {
       throw new Error('Invalid deletion journal entry timestamp');
@@ -139,6 +150,14 @@ export async function restore(db,envelope,key,journal) {
       db.prepare('DELETE FROM birthday_card_opt_ins WHERE member_id=?').bind(entry.memberId),
       db.prepare('DELETE FROM card_deliveries WHERE member_id=?').bind(entry.memberId),
       db.prepare('DELETE FROM badge_awards WHERE member_id=?').bind(entry.memberId),
+      db.prepare('DELETE FROM push_installations WHERE member_id=?').bind(entry.memberId),
+      db.prepare('UPDATE member_sessions SET revoked_at=max(created_at,?1) WHERE member_id=?2 AND revoked_at IS NULL')
+        .bind(entry.at,entry.memberId),
+      db.prepare(`INSERT INTO scheduled_jobs(id,kind,dedupe_key,payload,required,state,run_at,max_attempts)
+        SELECT ?3,'member_deletion','deletion:'||id,json_object('memberId',id),1,'ready',?2,10 FROM members
+        WHERE id=?1 AND state='deleting' ON CONFLICT(dedupe_key) DO UPDATE SET state='ready',lease_until=NULL,
+          lease_token=NULL,attempts=0,run_at=excluded.run_at`)
+        .bind(entry.memberId,entry.at,crypt.randomUUID()),
     ];
   });
   await db.batch([
@@ -146,7 +165,7 @@ export async function restore(db,envelope,key,journal) {
     ...create.map(statement => db.prepare(statement)),
     ...alter.map(statement=>db.prepare(statement)),
     db.prepare('PRAGMA defer_foreign_keys=ON'),
-    ...virtual.map(statement=>db.prepare(statement)),...records,
+    ...virtual.map(statement=>db.prepare(statement)),...records,...preserveSequence,
     db.prepare("INSERT INTO search_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='post'"),
     db.prepare("INSERT INTO album_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='album'"),
     db.prepare('INSERT INTO audio_search_fts(rowid,body) SELECT rowid,body FROM audio_search_documents'),

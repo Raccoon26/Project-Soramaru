@@ -13,6 +13,9 @@ import '../community/forum.dart';
 import '../membership/controller.dart';
 import '../membership/screens.dart';
 import '../membership/rewards.dart';
+import '../member_services/faq.dart';
+import '../member_services/inbox.dart';
+import '../member_services/settings.dart';
 import '../studio/rewards.dart';
 import '../network/api_notice.dart';
 import '../photos/gallery.dart';
@@ -404,8 +407,13 @@ class NavigationPage extends StatelessWidget {
       case Screen.goods:
         return _list([const Text('ご案内できるリンクはありません。')]);
       case Screen.notifications:
-        return _NotificationList(navigation: n);
+        return membership != null
+            ? NotificationInbox(n)
+            : _NotificationList(navigation: n);
       case Screen.personal:
+        if (membership != null && id != null) {
+          return PersonalNotice(membership, id);
+        }
         return _list([const Text('この画面は個人向けお知らせの表示サンプルです。')]);
       case Screen.profile:
         if (membership != null) {
@@ -686,12 +694,25 @@ class NavigationPage extends StatelessWidget {
             ),
         ]);
       case Screen.notificationSettings:
-        return const _LocalSetting('お知らせを表示する');
+        return membership != null
+            ? NotificationSettings(membership, push: n.push)
+            : const _LocalSetting('お知らせを表示する');
       case Screen.settings:
-        return const _LocalSetting('省データ表示');
+        return membership != null
+            ? AppSettings(n)
+            : const _LocalSetting('省データ表示');
       case Screen.faq:
-        return _list([const Text('よくある質問は準備中です。'), _row(Screen.support)]);
+        return FaqPage(() => open(Screen.support));
       case Screen.support:
+        if (membership?.phase == MemberPhase.active) {
+          return SupportForm(membership!);
+        }
+        if (membership != null) {
+          return _list([
+            const Text('ログインできない場合は、ログイン画面からパスワードを再設定してください。'),
+            _row(Screen.login),
+          ]);
+        }
         return _list([const Text('お問い合わせフォームは準備中です。送信はできません。')]);
       case Screen.terms || Screen.privacy:
         if (membership != null) {
@@ -704,6 +725,7 @@ class NavigationPage extends StatelessWidget {
         }
         return _list([const Text('開発用の仮画面です。正式な文書を公開する前の表示サンプルです。')]);
       case Screen.deleteAccount:
+        if (membership != null) return DeleteAccount(membership);
         return _list([const Text('アカウント削除の案内は準備中です。この画面からは削除できません。')]);
       case Screen.version:
         return _list([const Text('0.1.0 · 開発プレビュー'), _row(Screen.licenses)]);

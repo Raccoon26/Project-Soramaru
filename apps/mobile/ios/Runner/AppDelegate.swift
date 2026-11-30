@@ -19,6 +19,19 @@ import UniformTypeIdentifiers
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    FlutterMethodChannel(name: "dev.soramaru/push", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+      .setMethodCallHandler { call, result in
+        if call.method == "channels" { result(nil); return }
+        guard call.method == "settings" else { result(FlutterMethodNotImplemented); return }
+        let path: String
+        if #available(iOS 16.0, *) { path = UIApplication.openNotificationSettingsURLString }
+        else { path = UIApplication.openSettingsURLString }
+        guard let url = URL(string: path) else { result(FlutterError(code: "settings_unavailable", message: nil, details: nil)); return }
+        UIApplication.shared.open(url) { opened in
+          if opened { result(nil) }
+          else { result(FlutterError(code: "settings_unavailable", message: nil, details: nil)) }
+        }
+      }
     #if DEBUG
     FlutterMethodChannel(name: "dev.soramaru/studio-audio", binaryMessenger: engineBridge.applicationRegistrar.messenger())
       .setMethodCallHandler { [weak self] call, result in self?.studioAudio.handle(call, result) }

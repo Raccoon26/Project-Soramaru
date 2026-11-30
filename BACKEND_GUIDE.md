@@ -60,3 +60,7 @@ discover 경로는 기존 Firebase·D1 세션·공통 쓰기 승인과 오류 �
 ## DEV-09 로컬 서버
 
 FFmpeg가 PATH에 있거나 SORAMARU_FFMPEG로 지정됐는지 확인한다. `npm run db:migrate` 뒤 `node tools/audio-fixtures.mjs`로 인증 작업자가 쓰는 로컬 D1과 R2에 합성을 등록한다. `npm run auth:emulator` 및 `npm run auth:worker`를 별도 작업에서 실행한다. `npm run test:membership`는 별도 임시 Test 데이터를 사용한다. [음성 포맷](AUDIO_FORMAT_GUIDE.md).
+
+## DEV-13 알림·지원·계정 삭제
+
+앱 알림의 별도 로컬 Cron은 `*/2 * * * *`, 삭제는 `1-59/2 * * * *`다. 기존 정리·혜택 스케줄을 계속 유지한다. 개발 Worker의 지원 페이지는 로컬 127.0.0.1의 정해진 Origin에서만 동작한다. [푸시 전달](PUSH_DELIVERY_GUIDE.md)

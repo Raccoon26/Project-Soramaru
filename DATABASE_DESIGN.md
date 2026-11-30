@@ -100,3 +100,7 @@ D1 v14는 스코프, 발행 원장, 공식 풀, 음원 검사, 트랙 표시 순
 ## DEV-12 회원 혜택
 
 v15는 birthday_card_opt_ins, badge_details, card_templates, card_deliveries, reward_operator_scopes, badge_award_details를 추가한다. 기존 badge_awards 및 applied_badges의 복합키, 회원번호 장부와 D1 이전 14개 체크섬을 유지한다.
+
+## DEV-13 알림·지원·계정 삭제
+
+D1 v17에서 기존 알림·읽음·Outbox·삭제 접수를 재사용하고 투영, 워터마크, 설정, 푸시 설치·시도, 개인 공지, 지원 접수, 삭제 진행을 추가했다. 논리 테이블 83개 및 부모 관계는 [삭제 매트릭스](ACCOUNT_DELETION_MATRIX.md)에 정리했다.

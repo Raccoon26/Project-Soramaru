@@ -117,3 +117,7 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-12 회원 혜택
 
 회원증, 배지, 메시지 카드의 흐름과 검증 명령은 [회원증 안내](MEMBERSHIP_CARD_GUIDE.md) 및 [자동 발급 안내](BENEFIT_AUTOMATION_GUIDE.md)를 따른다.
+
+## DEV-13 알림·지원·계정 삭제
+
+일본어 앱 알림, 설정·지원 및 삭제 관련 안내는 [알림](NOTIFICATION_GUIDE.md), [계정 삭제](ACCOUNT_DELETION_GUIDE.md), [스토어 준비](STORE_COMPLIANCE_GUIDE.md)에 있다. 운영 자격을 설정하지 않은 로컬 시험에는 합성 데이터를 사용한다.

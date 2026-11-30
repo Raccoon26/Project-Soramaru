@@ -7,3 +7,7 @@
 발급 레코드와 Outbox는 D1 트랜잭션에서 함께 생성한다. 카드·배지 수신자 또는 템플릿의 현재 접근 권한은 표시나 알림의 실제 전달 시점에도 확인한다. FCM·APNs는 DEV-13에서 연결한다. [D1 트랜잭션](https://developers.cloudflare.com/d1/worker-api/d1-database/) · [Cron의 UTC 기준](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 
 Workers Free의 한 호출당 D1 50회 한도를 고려해 한 회원의 발급 쓰기를 한 배치로 묶는다. 매시 두 번째 15분 구간에서 혜택 작업 한 건을 처리하며 나머지 구간은 기존 작업에 둔다. 대량 캠페인의 처리 시간은 대기열과 예산에 따라 여러 날에 걸칠 수 있다. 배치 문장별 쓰기량은 요금에 반영된다. [D1 호출 한도](https://developers.cloudflare.com/d1/platform/limits/)
+
+## DEV-13 알림·지원·계정 삭제
+
+DEV-13 알림함은 기존 배지·카드 Outbox를 재사용하며 현재 수신자, 생일 동의와 템플릿 권리를 검증한다. 혜택 발급 성공과 OS 푸시 발송 결과는 독립적이다.
