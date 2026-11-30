@@ -268,12 +268,13 @@ export class MediaStore {
     if(!await this.remove(row,'cancelled',this.session)&&(await this.status(id,owner.id)).state!=='cancelled') throw new HttpError(409,'conflict');
   }
 
-  private async remove(row: Reservation, disposition: 'expired' | 'cancelled', session?:SessionGuard):Promise<boolean> {
+  private async remove(row: Reservation, disposition: 'expired' | 'cancelled', session?:SessionGuard,
+    erasingAccount=false):Promise<boolean> {
     const now = this.clock();
     const db = this.env.DB;
     const guard=session?this.guard(3,now):{sql:'1',params:[]};
     await query(db,`UPDATE media_reservations AS r SET state='deleting',updated_at=?1
-      WHERE id=?2 AND ${guard.sql} AND (state IN ('reserved','quarantined') OR ((purpose IS NOT NULL OR mime='audio/mp4') AND state IN ('approved','attached')
+      WHERE id=?2 AND ${guard.sql} AND (state IN ('reserved','quarantined') OR ((purpose IS NOT NULL OR mime='audio/mp4' OR ${erasingAccount?'1':'0'}) AND state IN ('approved','attached')
       AND NOT EXISTS(SELECT 1 FROM post_media pm JOIN posts p ON p.id=pm.post_id WHERE pm.media_id=r.id AND p.state<>'deleted')
       AND NOT EXISTS(SELECT 1 FROM comment_media cm JOIN comments c ON c.id=cm.comment_id JOIN posts p ON p.id=c.post_id
         WHERE cm.media_id=r.id AND c.state<>'deleted' AND p.state<>'deleted')
@@ -293,7 +294,7 @@ export class MediaStore {
     if (row.purpose==='post'||row.purpose==='gallery') {
       const children=await query(db,`SELECT * FROM media_reservations WHERE variant_id=?
         AND purpose='thumbnail' AND state IN ('reserved','quarantined','approved','attached','deleting') LIMIT 2`,row.id).all<Reservation>();
-      for(const child of children.results) await this.remove(child,disposition,session);
+      for(const child of children.results) await this.remove(child,disposition,session,erasingAccount);
     }
     await this.env.QUARANTINE.delete(keyFor(row.id));
     await this.env.PRIVATE_MEDIA.delete(keyFor(row.id));
@@ -315,6 +316,30 @@ export class MediaStore {
       await auditStatement(db,'expiry','completed',now,row.owner_id).run();
     }
     return result.at(-1)?.meta.changes === 1;
+  }
+
+  async eraseMemberMedia(member:string):Promise<boolean|'review'> {
+    const db=this.env.DB;
+    const owned=await query(db,`SELECT 1 FROM members WHERE id=? AND state='deleting'`,member).first();
+    if(!owned) throw new Error('Member is not awaiting deletion');
+    const candidates=(await query(db,`SELECT r.* FROM media_reservations r WHERE owner_id=? AND
+      (state IN ('reserved','quarantined','deleting') OR state IN ('approved','attached') AND
+        NOT EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=r.variant_id AND root.state IN ('approved','attached')))
+      ORDER BY id LIMIT 4`,member).all<Reservation>()).results;
+    let removed=false;
+    for(const row of candidates) {
+      if(await this.remove(row,'cancelled',undefined,true)) removed=true;
+    }
+    if(removed) return true;
+    // Retained official material remains inaccessible pending a rights decision.
+    const held=await query(db,`SELECT 1 WHERE EXISTS(SELECT 1 FROM media_reservations WHERE owner_id=?1 AND state IN
+      ('reserved','quarantined','deleting','approved','attached'))
+      OR EXISTS(SELECT 1 FROM official_publications WHERE owner_id=?1 AND state IN ('draft','released'))
+      OR EXISTS(SELECT 1 FROM posts WHERE author_id=?1 AND displayed_identity_id IS NOT NULL AND state<>'deleted')
+      OR EXISTS(SELECT 1 FROM content_items WHERE publisher_id=?1 AND state<>'deleted')
+      OR EXISTS(SELECT 1 FROM badge_details d JOIN badge_catalog b ON b.id=d.badge_id WHERE d.owner_id=?1 AND b.state<>'retired')
+      OR EXISTS(SELECT 1 FROM card_templates WHERE owner_id=?1 AND state<>'withdrawn')`,member).first();
+    return held?'review':false;
   }
 
   async expire(limit = 5) {

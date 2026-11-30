@@ -109,3 +109,7 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 ## DEV-12 회원 혜택
 
 회원 경로는 `GET /v1/me/card`, `GET /v1/me/badges[/:id]`, `PUT /v1/me/badges/applied`, `GET /v1/me/message-cards[/:id]`, 상세 읽음 PUT 및 생일 옵트인 GET/PUT이다. 보완 발급은 `POST /v1/me/rewards/sync`를 사용한다. `/v1/official/rewards`에는 초안 조회·생성, 개별 리소스의 대상 예측·버전 PATCH, `/:id/issue`가 있다.
+
+## DEV-13 알림·지원·계정 삭제
+
+`GET /v1/notifications` 및 `/unread`, `/personal[/:id]`, `/:id`; `PUT /v1/notifications/read-all` 및 `/:id/read`를 제공한다. `GET/PUT /v1/me/notification-preferences`, `PUT/DELETE /v1/push-installations/:id`, `GET /v1/help`, `POST /v1/help/tickets`를 제공한다. 앱·웹 삭제는 각각 `POST /v1/me/deletion-requests`와 `POST /v1/public/deletion-requests`다. `GET /v1/public/deletion-status`는 만료형 접수 코드만 받는다.

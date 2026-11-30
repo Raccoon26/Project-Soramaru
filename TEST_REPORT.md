@@ -255,3 +255,20 @@ FFmpeg 6.1의 seek 디코드 종료 타임스탬프는 2.984초, Windows의 FFmp
 | 수정 | 프로필 완료 발급 트리거가 동반 쓰기를 만들면 D1 `meta.changes`가 1을 넘었다. UPDATE `RETURNING`의 대상 행으로 성공을 확인했다. 빈 본문이 스트림으로 전달되는 Worker 요청도 보완 발급에 허용했다. DEV-11 재녹음 회귀 시험은 비동기 저장 중 버튼이 활성화될 때까지 기다리도록 조정했다. |
 
 Firebase CLI 래퍼가 Windows에서 준비 제한 시간에 걸린 경우 기존 E:의 고정 CLI를 같은 데모 설정과 loopback으로 직접 기동해 검증했다. 실제 서비스 계정과 운영 리소스는 시험에 사용하지 않았다.
+
+## DEV-13 알림·지원·삭제
+
+| 범위 | 로컬 검증 |
+|---|---|
+| D1·R2 | 빈 설치와 v15→v17 업그레이드, 논리 테이블 83개, 기존 마이그레이션 보존을 확인했다. R2 승인 합성 객체를 계정 정리에서 제거했다. Drift v7의 기존 업그레이드와 계정별 정리는 유지한다. |
+| 실제 서비스 연결 | 로컬 Firebase Auth Emulator, Workers 및 Flutter에서 가입→댓글 알림→전체 읽음→지원 접수→삭제 요청과 재로그인 차단을 실행했다. 외부 웹은 CSP와 Origin 차단, 이메일 확인, 상태 코드와 회원 인증 제거를 실제 로컬 경로에서 확인했다. |
+| 알림·발송 | D1의 차단·현재 가시성, 워터마크 이후에 들어온 알림, 타인 접근 거부와 가짜 푸시 전달을 시험했다. FCM의 등록 해지, 잘못된 페이로드 및 Retry-After 분기를 합성 응답으로 확인했다. 실운영 FCM/APNs는 출시 검증이다. |
+| 대량 | 100·500·1,000·5,000명 데이터셋에서 공용 알림 두 행과 두 계정의 동시 요청·삭제를 확인했다. 여러 대상의 대규모 실기기 전송과 대용량 R2 삭제는 운영 부하 검증에 남는다. [비용 모델](NOTIFICATION_COST_MODEL.md) |
+| 화면 | 320·390·430·768dp에서 100·130·200%로 알림 설정·지원·삭제 화면을 재검증했다. 확대 배율에서 문의 선택 상자를 조정했다. 일본어 합성 캡처는 `.local/dev-13-preview`에만 보관한다. |
+| Android | API/Flutter 빌드, ARM64 디버그 APK 165,416,186바이트와 v2 서명을 확인했다. ARM64 릴리스의 평문 기본값은 꺼져 있고 내부 음성 loopback만 예외다. 릴리스 AOT에서 개발 인증과 신규 보호 경로를 검색했다. Android 실기기 미연결 및 AVD 가속 드라이버 부재, iOS 빌드·실기기, 외부 운영 자격과 실제 청구·CPU는 출시 조건이다. |
+| 보안·의존성 | npm 프로젝트·운영 0건과 Pub 잠금 118개에서 OSV 결과 0건이다. 개발 전용 Firebase CLI 15.37.0의 중간 등급 14건은 유지된다. FlutterFire는 승인된 프로젝트가 주입될 때만 초기화한다. |
+| 회귀·공개 | API 69건(신규 3건), Flutter 236건(신규 13건), 별도 Flutter 실연결 5건, Firebase 통합과 외부 삭제 웹 시험이 통과했다. 125개 요구사항, 보호 원본 54개 SHA-256, 공개 이력 및 스테이징의 개인정보·보호 경로·Gitleaks를 확인했다. 음성 실연결은 기존 프로젝트 FFmpeg의 절대 경로를 지정해 실행했다. |
+
+공용 알림의 기존 CHECK가 NULL 수신자를 거부하는 문제는 v17로 수정했다. 계정 삭제용 참조 쿼리는 로컬 D1의 복합 SELECT 제한을 피하도록 개별 EXISTS를 사용한다. 암호화 복원에서 이전 읽음 워터마크보다 신규 순번이 앞서지 않는 조건을 별도 시험했다.
+
+재현에는 `npm run lint`, `npm test`, `npm run db:migrate`, `npm run check:repo`, `npm run smoke:api`, `npm run build:api`, `node tools/member-service-load.mjs`와 `flutter analyze`, `flutter test`를 사용한다. 별도 실연결은 기존 로컬 인증 프로세스를 시작한 후 `--dart-define=DEV13_LOCAL=true test/member_services_live_test.dart`로 실행한다.

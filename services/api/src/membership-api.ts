@@ -14,6 +14,7 @@ import type { OfflineSigner } from './offline-rights.ts';
 export interface MembershipDependencies {
   verify: FirebaseVerifier;
   key: CryptoKey;
+  pushKey?:CryptoKey;
   offlineSigner?:OfflineSigner;
   sendCode: (kind: 'verify'|'reset', tokenOrEmail: string) => Promise<void>;
 }

@@ -16,5 +16,11 @@ export function pruneDiscoveryData(db:Database,now:number) {
       SELECT o.id FROM outbox o INDEXED BY delivered_outbox_cleanup JOIN scheduled_jobs j ON j.id=o.job_id
       WHERE o.delivered_at IS NOT NULL AND o.delivered_at<? AND j.state='done' AND j.lease_token IS NULL
       ORDER BY o.delivered_at,o.id LIMIT ?)`,now-30*day,maximum),
+    query(db,`DELETE FROM notifications WHERE id IN (
+      SELECT notification_id FROM notification_entries ORDER BY sequence LIMIT ?
+    ) AND created_at<?`,maximum,now-90*day),
+    query(db,`DELETE FROM push_installations WHERE id IN (
+      SELECT id FROM push_installations WHERE updated_at<? ORDER BY updated_at,id LIMIT ?
+    )`,now-30*day,maximum),
   ]);
 }

@@ -1,6 +1,10 @@
 package dev.soramaru.bootstrap
 
 import android.content.Intent
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import androidx.media3.common.util.UnstableApi
@@ -47,6 +51,35 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/push")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "channels" -> {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            val titles = mapOf(
+                                "official" to "公式からのお知らせ", "community" to "ファン投稿・コメント",
+                                "audio" to "VOICE・RADIO", "rewards" to "バッジ・メッセージカード",
+                                "service" to "サービスに関するお知らせ"
+                            )
+                            val manager = getSystemService(NotificationManager::class.java)
+                            manager.createNotificationChannels(titles.map { (id, label) ->
+                                NotificationChannel(id, label, NotificationManager.IMPORTANCE_DEFAULT)
+                            })
+                        }
+                        result.success(null)
+                    }
+                    "settings" -> {
+                        val intent = if (Build.VERSION.SDK_INT >= 26) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        runCatching { startActivity(intent) }.onSuccess { result.success(null) }
+                            .onFailure { result.error("settings_unavailable", null, null) }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/studio-audio")
                 .setMethodCallHandler(studio::handle)

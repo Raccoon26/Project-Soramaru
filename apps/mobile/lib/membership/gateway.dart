@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../network/api_client.dart';
 
 typedef Json = Map<String, Object?>;
+const memberPolicyVersion = '2026-11-dev-2';
 
 class MembershipFailure implements Exception {
   const MembershipFailure(this.code, [this.status = 0]);
@@ -355,6 +356,9 @@ class LoopbackMembership
     Map<String, String> headers = const {},
   }) {
     final target = Uri.parse(path);
+    final servicesRoute = RegExp(
+      r'^/v1/(?:notifications(?:/(?:unread|read-all|personal)(?:/[0-9a-f-]{36})?|/[0-9a-f-]{36}(?:/read)?)?|me/(?:notification-preferences|deletion-requests)|push-installations/[0-9a-f-]{36}|help(?:/tickets)?|public/deletion-status)$',
+    ).hasMatch(target.path);
     final rewardRoute = RegExp(
       r'^/v1/(?:me/(?:card|rewards/sync|badges(?:/(?:applied|[a-f0-9-]{36}))?|message-cards(?:/(?:birthday-opt-in|[a-f0-9-]{36}(?:/read)?))?)|official/rewards(?:/[a-f0-9-]{36}(?:/issue)?)?)$',
     ).hasMatch(target.path);
@@ -364,7 +368,8 @@ class LoopbackMembership
     if (target.hasAuthority ||
         target.hasScheme ||
         target.hasFragment ||
-        (!rewardRoute &&
+        (!servicesRoute &&
+            !rewardRoute &&
             !studioRoute &&
             !RegExp(
               r'^/v1/(?:auth/(?:policies|email)|me(?:/session|/terms|/activity)?|sessions(?:/renew|/[0-9a-f-]{36})?|posts(?:/[0-9a-f-]{36}(?:/comments)?)?|comments/[0-9a-f-]{36}|reactions/(?:post|comment)/[0-9a-f-]{36}|stamps|members/(?:official|[0-9a-f-]{36}(?:/collections)?)|search|tags/popular|reports|uploads(?:/[0-9a-f-]{36}(?:/complete)?)?|gallery(?:/[0-9a-f-]{36}(?:/collectors)?)?|media/grants|content/(?:voice|radio|word)(?:/[0-9a-f-]{36})?|audio/(?:[0-9a-f-]{36}/(?:grant|download-grant)|content/[0-9a-f-]{36}|download-rights/renew)|playlists(?:/[0-9a-f-]{36}(?:/tracks)?)?|me/blocks(?:/[0-9a-f-]{36})?|favorites(?:/(?:post|member|tag)/[0-9a-f-]{36})?|collections(?:/[0-9a-f-]{36}(?:/entries)?)?|me/recents(?:/[0-9a-f-]{36})?)$',
@@ -381,6 +386,8 @@ class LoopbackMembership
               '/v1/favorites',
               '/v1/playlists',
               '/v1/me/message-cards',
+              '/v1/notifications',
+              '/v1/notifications/personal',
             }.contains(target.path) &&
             !RegExp(
               r'^/v1/(?:content/(?:voice|radio|word)|posts/[0-9a-f-]{36}/comments|gallery/[0-9a-f-]{36}/collectors|collections/[0-9a-f-]{36})$',

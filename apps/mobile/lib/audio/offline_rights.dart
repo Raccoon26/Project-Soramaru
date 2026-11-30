@@ -41,7 +41,7 @@ class OfflineLease {
       final rightsEnd = _claims['rightsExpiresAt'] as int?;
       if (_claims['iss'] != 'soramaru-offline-local' ||
           _claims['scope'] != 'audio-download' ||
-          _claims['policy'] != '2026-11-dev-1' ||
+          _claims['policy'] != memberPolicyVersion ||
           member != memberId ||
           session != sessionId ||
           _claims['install'] != install ||

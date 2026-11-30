@@ -29,3 +29,7 @@
 ## DEV-12 회원 혜택
 
 프로필 완료 뒤 환영 작업을 예약한다. 본인이 저장한 생일 월·일을 수정하거나 삭제하면 이전 동의를 제거한다. 평년 2월 29일은 해당 월의 마지막 날짜를 사용한다. [회원증](MEMBERSHIP_CARD_GUIDE.md)
+
+## DEV-13 알림·지원·계정 삭제
+
+계정 삭제 단계는 database, media, identity, review, completed를 사용한다. 공식 권리 확인은 별도 검토로 보류하고 회원 불활성 상태는 유지한다. [계정 삭제](ACCOUNT_DELETION_GUIDE.md)

@@ -12,6 +12,8 @@ import '../community/community.dart';
 import '../community/drafts.dart';
 import '../photos/selection.dart';
 import '../membership/controller.dart';
+import '../member_services/inbox.dart';
+import '../member_services/push.dart';
 import '../preview/pages.dart' show ComposeDraft;
 import '../ui/controls.dart';
 import '../ui/design.dart';
@@ -80,6 +82,7 @@ final navigationProvider = Provider<NavigationController>((ref) {
     audio: ref.read(audioPlaybackProvider),
     downloads: ref.read(downloadsProvider),
     studio: ref.read(studioVaultProvider),
+    push: ref.read(pushClientProvider),
     community: member == null || drafts == null
         ? null
         : Community(member, drafts),
@@ -112,6 +115,7 @@ class NavigationController {
     this.audio,
     this.downloads,
     this.studio,
+    this.push,
   }) {
     final initial = initialExternalLink == null
         ? (realMembership == null ? Screen.feed.pattern : Screen.login.pattern)
@@ -166,6 +170,7 @@ class NavigationController {
   final AudioPlayback? audio;
   final Downloads? downloads;
   final StudioVault? studio;
+  final MobilePush? push;
   Draft? composing;
   List<String>? choosingTags;
   SelectionRequest? selectingPhotos;
@@ -188,6 +193,45 @@ class NavigationController {
   ComposeDraft? draft;
   final profileName = ValueNotifier('プレビュー会員');
   final badgeApplied = ValueNotifier(false);
+  final unreadCount = ValueNotifier(0);
+  Future<void>? _readingUnread;
+
+  Future<void> openNotification(String id) async {
+    final member = realMembership;
+    if (member == null || _disposed || member.phase != MemberPhase.active) {
+      return;
+    }
+    final owner = member.memberId;
+    try {
+      final item = await member.community('/v1/notifications/$id');
+      final destination = notificationDestination(item);
+      if (_disposed || owner != member.memberId || destination == null) return;
+      unawaited(open(destination));
+      await member.community('/v1/notifications/$id/read', method: 'PUT');
+      await refreshUnread();
+    } catch (_) {
+      // An old device notification carries no access rights.
+    }
+  }
+
+  Future<void> refreshUnread() {
+    final member = realMembership;
+    if (member == null || member.phase != MemberPhase.active || _disposed) {
+      return Future.value();
+    }
+    final owner = member.memberId;
+    return _readingUnread ??= Future<void>(() async {
+      try {
+        final response = await member.community('/v1/notifications/unread');
+        final count = response['unread'];
+        if (!_disposed && member.memberId == owner && count is int) {
+          unreadCount.value = count;
+        }
+      } catch (_) {
+        // Retain the last authenticated count on a transient failure.
+      }
+    }).whenComplete(() => _readingUnread = null);
+  }
 
   ScrollController scrollFor(CommunityTab tab) =>
       _scroll.putIfAbsent(tab, ScrollController.new);
@@ -216,6 +260,7 @@ class NavigationController {
     _return.dispose();
     profileName.dispose();
     badgeApplied.dispose();
+    unreadCount.dispose();
     for (final item in _scroll.values) {
       item.dispose();
     }
@@ -524,27 +569,71 @@ class NavigationController {
   }
 }
 
-class _TabShell extends StatelessWidget {
+class _TabShell extends StatefulWidget {
   const _TabShell({required this.navigation, required this.shell});
 
   final NavigationController navigation;
   final StatefulNavigationShell shell;
 
   @override
+  State<_TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends State<_TabShell> with WidgetsBindingObserver {
+  NavigationController get navigation => widget.navigation;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    navigation.refreshUnread();
+    if (navigation.push case final push?) {
+      final member = navigation.realMembership;
+      if (member != null) {
+        unawaited(
+          push.attach(
+            member,
+            open: navigation.openNotification,
+            refresh: navigation.refreshUnread,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      navigation.refreshUnread();
+      final member = navigation.realMembership;
+      if (member != null) navigation.push?.synchronize(member);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    navigation.push?.detach();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     resizeToAvoidBottomInset: false,
-    body: shell,
+    body: widget.shell,
     bottomNavigationBar: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (navigation.audio case final audio?)
           AudioMiniPlayer(navigation, audio),
-        CommunityBar(
-          selected: CommunityTab.values[shell.currentIndex],
-          unread: navigation.community == null
-              ? sampleNotices.where((item) => item.unread).length
-              : 0,
-          onSelect: navigation.select,
+        ValueListenableBuilder(
+          valueListenable: navigation.unreadCount,
+          builder: (context, unread, _) => CommunityBar(
+            selected: CommunityTab.values[widget.shell.currentIndex],
+            unread: navigation.realMembership == null
+                ? sampleNotices.where((item) => item.unread).length
+                : unread,
+            onSelect: navigation.select,
+          ),
         ),
       ],
     ),

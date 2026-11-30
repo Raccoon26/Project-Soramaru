@@ -114,3 +114,9 @@ DEV-11 **COMPLETE**는 [PR #13](https://github.com/Raccoon26/Project-Soramaru/pu
 회원증, 배지 및 메시지 카드와 공식 제작·예약 발급을 연결했다. 로컬에서 D1 v15(75개 논리 테이블), Drift v7, API 66건, Flutter 223건과 별도 실연결 4건, Firebase 통합, ARM64 디버그 APK v2 서명 및 원본 54개 해시를 확인했다. 운영 자원 및 추가 서버 비용은 0엔이다. Android/iOS 실기기, 운영 CPU·청구량 및 권리 승인은 출시 조건으로 남겨 둔다. [출시 조건](RELEASE_CHECKLIST.md)
 
 병합 및 최종 CI 상태는 [DEV-12 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-12-membership-benefits)과 [main 실행 이력](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다. DEV-13은 별도 요청 이후 시작한다.
+
+## DEV-13 알림·지원·계정 삭제
+
+DEV-12 **COMPLETE**는 [PR #14](https://github.com/Raccoon26/Project-Soramaru/pull/14)의 병합 커밋 `1b52ed6822618632eedc1508b31331c28f700dec`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46281728554)로 확인했다. DEV-13 브랜치는 `dev/dev-13-notifications-settings-deletion`이며 알림함, 지원 및 계정 삭제를 연결한다. [시험 보고](TEST_REPORT.md) · [DEV-13 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-13-notifications-settings-deletion)
+
+로컬에서 API 69건, Flutter 236건과 별도 실연결 5건, Firebase 통합 및 외부 삭제 웹 시험, D1 v17과 ARM64 APK v2 서명을 확인했다. 운영 리소스는 생성하지 않았고 서버 운영비 증분은 0엔이다. 실제 운영 FCM/APNs, 외부 HTTPS 주소, iOS 빌드와 양 플랫폼 실기기 검증은 출시 조건이다. DEV-14는 별도 요청 이후 시작한다. [출시 조건](RELEASE_CHECKLIST.md)
