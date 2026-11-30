@@ -1,5 +1,6 @@
 import type {Database} from './platform.ts';
 import {query} from './platform.ts';
+import {staffRights} from './staff-effects.ts';
 
 export function rewardAuthority(owner:string,identity:string,grant:string,category:'badge'|'card',at:string) {
   return `EXISTS(SELECT 1 FROM official_identities o JOIN members issuer ON issuer.id=o.member_id AND issuer.state='active'
@@ -15,6 +16,7 @@ export function rewardAuthority(owner:string,identity:string,grant:string,catego
 
 export function rewardVisible(alias:string,category:'badge'|'card',at:string) {
   return `${alias}.publish_at<=${at} AND (${alias}.expires_at IS NULL OR ${alias}.expires_at>${at})
+    AND ${staffRights(category,`${alias}.${category==='badge'?'badge_id':'id'}`,at)}
     AND ${rewardAuthority(`${alias}.owner_id`,`${alias}.identity_id`,`${alias}.grant_id`,category,at)}`;
 }
 

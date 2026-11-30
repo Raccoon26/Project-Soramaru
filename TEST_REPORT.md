@@ -272,3 +272,27 @@ Firebase CLI 래퍼가 Windows에서 준비 제한 시간에 걸린 경우 기�
 공용 알림의 기존 CHECK가 NULL 수신자를 거부하는 문제는 v17로 수정했다. 계정 삭제용 참조 쿼리는 로컬 D1의 복합 SELECT 제한을 피하도록 개별 EXISTS를 사용한다. 암호화 복원에서 이전 읽음 워터마크보다 신규 순번이 앞서지 않는 조건을 별도 시험했다.
 
 재현에는 `npm run lint`, `npm test`, `npm run db:migrate`, `npm run check:repo`, `npm run smoke:api`, `npm run build:api`, `node tools/member-service-load.mjs`와 `flutter analyze`, `flutter test`를 사용한다. 별도 실연결은 기존 로컬 인증 프로세스를 시작한 후 `--dart-define=DEV13_LOCAL=true test/member_services_live_test.dart`로 실행한다.
+
+## DEV-14 운영 콘솔 검증
+
+### 로컬 검증 범위
+
+- API 자동 시험 79건 중 운영자 신규 시험은 10건이다. 인증·복구·승인 분리와 회원 가시성을 정상 경로 및 거부 경로에서 확인했다.
+- Windows Chromium에서 두 합성 운영자의 Firebase 로그인·WebAuthn 등록/서명·별도 쿠키·작업별 추가 인증을 실제 React/Workers에 연결했다. 독립적인 공식 역할 검토·수령·철회, 일반 회원과 스코프 거부, CSRF, 로그아웃 및 회원 게시물·댓글·신고·비표시를 같은 로컬 D1으로 검증했다.
+- 실제 로컬 D1의 DEV-13 v17 데이터 보존, v19 및 논리 테이블 98개, 승인된 R2 JPEG 이미지와 스탬프 철회, 지원 답변·공용 공지, 레이트·비상 플래그와 회원 API, 감사 수정 거부, 최신 삭제와 권리 철회 적용 후 별도 DB 복원을 검사했다. 기존 Drift 스키마는 v7이다.
+- 브라우저 너비 390, 768, 1280, 1366, 1920px를 검사했다. 화면은 E 드라이브 프로젝트 `.local/dev-14-preview/`에 있다. 실물 보안 키·Windows Hello, 실제 스크린리더 조합·iOS·스마트폰은 출시 단계에서 확인한다.
+- Flutter 전체 236건과 Golden 회귀, 별도의 Firebase·회원 Workers·R2 실연결 5건을 각각 확인했다. 로컬 Firebase 서버 통합은 회원 가입/이메일, 회수 및 사진·댓글·탐색을 시험했다.
+- `node tools/staff-load.mjs`에서 합성 회원 100/500/1,000/5,000의 D1 행량을 계측했다. [비용 모델](ADMIN_COST_MODEL.md)
+- 루트 npm과 운영 npm 감사 0건, Pub 잠금 패키지 118개를 OSV에 대조해 0건이었다. 별도 Firebase CLI 15.37.0의 개발용 중간 항목 14개가 남았다. 사후 검토까지 Auth Emulator는 loopback과 합성 입력만 사용한다. React·React DOM 및 SimpleWebAuthn 직접 의존성의 MIT 선언을 확인했다. [Firebase CLI 변경 기록](https://firebase.google.com/support/release-notes/cli) · [OSV 배치 조회](https://google.github.io/osv.dev/post-v1-querybatch/)
+
+### APK 분석
+
+DEV-12 클린 디버그 APK는 109,644,216바이트, DEV-13 증분 빌드는 165,416,186바이트였다. 각각의 ZIP 압축 항목 합은 109,568,587바이트와 111,312,931바이트다. 후자에는 ZIP 항목 사이의 큰 간격 총 53,791,175바이트가 있었다. DEV-14에서 같은 큰 간격이 사라졌고 클린 디버그는 111,439,951바이트, 릴리스는 18,325,430바이트다. 두 APK의 v2 서명을 확인했고, 릴리스 AndroidManifest의 `usesCleartextTraffic`은 false다. DEV-12 릴리스 17,848,917바이트와 DEV-13 릴리스 18,325,430바이트의 차이는 476,513바이트다. 이번 단계에서 Flutter 또는 네이티브 의존성 잠금 파일은 변경되지 않았다.
+
+### 재현 및 경계
+
+`npm run lint`, `npm test`, `npm run check:repo`, `npm run build:api`, `npm run build:admin`으로 서버를 확인한다. 브라우저 시험은 [로컬 실행 안내](ADMIN_CONSOLE_GUIDE.md)의 새 합성 계정과 `SORAMARU_CHROME`을 설정한 상태에서 `npm run test:staff:browser`를 실행한다. GitHub CI에도 가상 패스키 시험을 연결했다. 실제 클라우드 청구, 공급자 CPU/오류율, FCM/APNs 및 D1 Time Travel은 운영 승인 이후 확인한다. 추가 서버 운영비는 0엔이다.
+
+이전 시험 데이터가 쌓인 로컬 DB는 1,200행 제한으로 논리 백업을 중단했다. 별도 합성 시험 슬롯에 소량의 데이터와 역할을 생성해 AES-GCM 백업, 다른 DB에 복원, 체크섬·스키마·행 비교 및 검증 매니페스트 등록을 완료했다. 기존 DB는 보존했다.
+
+브라우저 시험에서 변경한 이미지 업로드 플래그가 이전 중단 시 유지된 상태를 찾아 원래 값으로 되돌렸다. 현재 브라우저 시험은 변경 검증 후 초기 값을 복원한다. Windows Flutter 시험은 공유 네이티브 빌드 산출물의 잠금을 피하기 위해 기본 시험과 실연결 시험을 순차로 실행한다.

@@ -120,3 +120,9 @@ DEV-11 **COMPLETE**는 [PR #13](https://github.com/Raccoon26/Project-Soramaru/pu
 DEV-12 **COMPLETE**는 [PR #14](https://github.com/Raccoon26/Project-Soramaru/pull/14)의 병합 커밋 `1b52ed6822618632eedc1508b31331c28f700dec`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46281728554)로 확인했다. DEV-13 브랜치는 `dev/dev-13-notifications-settings-deletion`이며 알림함, 지원 및 계정 삭제를 연결한다. [시험 보고](TEST_REPORT.md) · [DEV-13 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-13-notifications-settings-deletion)
 
 로컬에서 API 69건, Flutter 236건과 별도 실연결 5건, Firebase 통합 및 외부 삭제 웹 시험, D1 v17과 ARM64 APK v2 서명을 확인했다. 운영 리소스는 생성하지 않았고 서버 운영비 증분은 0엔이다. 실제 운영 FCM/APNs, 외부 HTTPS 주소, iOS 빌드와 양 플랫폼 실기기 검증은 출시 조건이다. DEV-14는 별도 요청 이후 시작한다. [출시 조건](RELEASE_CHECKLIST.md)
+
+## DEV-14 운영자 웹
+
+DEV-13 **COMPLETE**는 [PR #15](https://github.com/Raccoon26/Project-Soramaru/pull/15)의 병합 커밋 `756f6cc9bca2ad88bd0c41123cf05f7ac0ba2a89`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46434815027)에서 확인했다.
+
+DEV-14는 `dev/dev-14-staff-admin-console`에서 진행한다. 합성 Firebase + WebAuthn, 제한된 관리자 API 및 React 화면, D1 v19와 기존 Drift v7, 회원 API의 권리·비용 제한, 격리 복원 절차를 연결했다. 운영 인프라와 결제 설정을 만들지 않아 추가 서버 운영비는 0엔이다. 일반 브라우저와 실제 보안 키·운영 공급자 검증의 범위는 [시험 보고](TEST_REPORT.md)에 구분한다. [운영자 안내](ADMIN_CONSOLE_GUIDE.md) · [출시 조건](RELEASE_CHECKLIST.md)

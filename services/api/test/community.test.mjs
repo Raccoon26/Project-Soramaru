@@ -5,7 +5,7 @@ import { CommunityStore } from '../src/community-store.ts';
 import { MembershipStore } from '../src/membership-store.ts';
 import { createApi } from '../src/index.ts';
 import { policyDocuments,policyVersion } from '../src/membership-policy.ts';
-import { query } from '../src/platform.ts';
+import { query,schemaVersion } from '../src/platform.ts';
 
 const crypto=globalThis.crypto;
 const uuid=()=>crypto.randomUUID();
@@ -13,7 +13,7 @@ const requestKey=()=>uuid().replaceAll('-','');
 const time=1_795_578_000_000;
 const error=(status,code)=>e=>e.status===status&&e.code===code;
 
-async function check(action,version=15) {
+async function check(action,version=schemaVersion) {
   const machine=simulator();
   try {
     const DB=await machine.getD1Database('DB');

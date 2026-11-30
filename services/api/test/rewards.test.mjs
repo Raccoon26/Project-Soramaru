@@ -31,7 +31,7 @@ test('local Workers and D1 isolate private cards, preserve badge ownership and d
     const prior=await migrations();
     assert.equal(await migrate(DB,prior.slice(0,14)),14);
     const old=(await query(DB,'SELECT checksum FROM schema_migrations ORDER BY version').all()).results;
-    assert.equal(await migrate(DB),17);
+    assert.equal(await migrate(DB),19);
     assert.deepEqual((await query(DB,'SELECT checksum FROM schema_migrations WHERE version<=14 ORDER BY version').all()).results,old);
     const env={APP_ENV:'test',DB,PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await runtime.getR2Bucket('QUARANTINE')};
     const key=await crypto.subtle.importKey('raw',new Uint8Array(32),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "apps/admin",
     "services/api",
     "packages/shared"
   ],
@@ -11,6 +12,10 @@
   },
   "scripts": {
     "dev:api": "npm run dev --workspace @soramaru/api",
+    "dev:admin": "node tools/staff-local.mjs",
+    "build:admin": "npm run build --workspace @soramaru/admin",
+    "seed:staff": "node tools/staff-fixtures.mjs --synthetic",
+    "test:staff:browser": "node tools/staff-browser-smoke.mjs",
     "build:api": "npm run build --workspace @soramaru/api",
     "lint": "eslint . && tsc --noEmit",
     "test": "node --test tests/*.test.mjs services/api/test/*.test.mjs",

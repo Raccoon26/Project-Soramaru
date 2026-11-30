@@ -8,10 +8,13 @@ import type { Database,SqlValue,Statement } from './platform.ts';
 import { idempotent } from './writes.ts';
 import { acceptedComment,memberVisible,postVisible,requestTime,viewer,visibilityCte,visibleThread } from './visibility.ts';
 import {visibleBadges} from './reward-access.ts';
+import {staffRights} from './staff-effects.ts';
 
 export const commentRequestBytes=24_000;
-const stampEnabled="s.state='published' AND s.rights_state IN ('synthetic','approved') AND i.enabled=1";
-const stampPublic="s.state IN ('published','retired') AND s.rights_state IN ('synthetic','approved')";
+
+const stampRights=staffRights('stamp','s.id',requestTime);
+const stampEnabled=`s.state='published' AND s.rights_state IN ('synthetic','approved') AND i.enabled=1 AND ${stampRights}`;
+const stampPublic=`s.state IN ('published','retired') AND s.rights_state IN ('synthetic','approved') AND ${stampRights}`;
 const postAccess=postVisible('p',viewer,requestTime);
 const commentAccess=acceptedComment('c');
 const commentSource='FROM comments c JOIN posts p ON p.id=c.post_id LEFT JOIN member_profiles pr ON pr.member_id=c.author_id';
@@ -23,7 +26,7 @@ const selection=`c.id,c.post_id AS postId,c.parent_id AS parentId,c.created_at A
   CASE WHEN c.state='approved' THEN pr.nickname ELSE NULL END AS nickname,
   c.state='deleted' AS removed,
   CASE WHEN c.state='approved' THEN (SELECT cm.media_id FROM comment_media cm WHERE cm.comment_id=c.id) END AS photoId,
-  CASE WHEN c.state='approved' THEN (SELECT json_object('id',i.id,'label',i.label,'description',i.description,'icon',i.icon)
+  CASE WHEN c.state='approved' THEN (SELECT json_object('id',i.id,'label',i.label,'description',i.description,'icon',i.icon,'mediaId',i.media_id)
     FROM stamp_items i JOIN stamp_sets s ON s.id=i.set_id WHERE i.id=c.stamp_id AND ${stampPublic}) END AS stamp,
   CASE WHEN c.state='approved' AND EXISTS(SELECT 1 FROM official_identities o JOIN role_grants g ON g.member_id=o.member_id
     WHERE o.member_id=c.author_id AND o.active=1 AND g.role='artist' AND g.revoked_at IS NULL
@@ -113,9 +116,9 @@ export class Interactions {
   private get args() {return [this.id,this.now] as const;}
 
   async catalog() {
-    const rows=await query(this.db,`SELECT i.id,i.label,i.description,i.icon,i.version,s.id AS setId,s.label AS setLabel,
+    const rows=await query(this.db,`${visibilityCte} SELECT i.id,i.label,i.description,i.icon,i.version,i.media_id AS mediaId,s.id AS setId,s.label AS setLabel,
       s.version AS setVersion FROM stamp_items i JOIN stamp_sets s ON s.id=i.set_id
-      WHERE ${stampEnabled} ORDER BY s.id,i.position LIMIT 100`).all();
+      WHERE ${stampEnabled} ORDER BY s.id,i.position LIMIT 100`,...this.args).all();
     return {items:rows.results};
   }
 

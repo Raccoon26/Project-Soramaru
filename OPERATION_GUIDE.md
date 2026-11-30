@@ -72,3 +72,7 @@ D1 Time Travel 즐겨찾기 지점 및 논리 내보내기(주간 암호화), �
 ## DEV-13 알림·지원·계정 삭제
 
 지원 티켓 접수와 실제 운영자 답변을 구분한다. 운영 전 승인된 HTTPS 호스트, APNs, 최소 IAM OAuth, 고정 FCM 프로젝트, 토큰 키 및 삭제 저널의 별도 저장을 검토한다.
+
+## DEV-14 운영자 절차
+
+로컬 콘솔로 확인하는 절차는 일본어 [운영자 안내](ADMIN_CONSOLE_GUIDE.md), 장애 대응은 [비상 운영](EMERGENCY_OPERATION_GUIDE.md), 백업 승인과 격리 복원은 [복원 안내](ADMIN_BACKUP_RESTORE_GUIDE.md)를 따른다.

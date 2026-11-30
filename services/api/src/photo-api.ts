@@ -33,6 +33,7 @@ export function photoTarget(path:string) {
 type Target=NonNullable<ReturnType<typeof photoTarget>>;
 
 function context(kind:unknown,id:unknown):PhotoParent {
+  if(kind==='stamp'&&typeof id==='string'&&/^[a-z][a-z0-9_-]{0,39}$/.test(id)) return {kind,id};
   if((kind!=='post'&&kind!=='profile'&&kind!=='album'&&kind!=='comment'&&kind!=='audio'&&kind!=='notice'&&kind!=='card'&&kind!=='badge')||typeof id!=='string'||!isId(id)) {
     throw new HttpError(400,'invalid_request');
   }

@@ -1,6 +1,6 @@
 # 계정 데이터 삭제 매트릭스
 
-로컬 D1을 구성하고 `PRAGMA table_list` 및 `PRAGMA foreign_key_list`를 읽었다. 아래는 논리 테이블 83개다. SQLite 내부 메타데이터와 FTS 그림자 테이블 13개를 제외한다. `official_publishing_grants`는 뷰이며 원본의 접근 정책을 따른다. 트리거는 기존 관계 변경을 파생 인덱스에 반영한다.
+로컬 D1을 구성하고 `PRAGMA table_list` 및 `PRAGMA foreign_key_list`를 읽었다. 아래는 D1 v19 논리 테이블 98개다. SQLite 내부 메타데이터와 FTS 그림자 테이블 13개를 제외한다. `official_publishing_grants`는 뷰이며 원본의 접근 정책을 따른다. 트리거는 기존 관계 변경을 파생 인덱스에 반영한다.
 
 삭제 순서는 권한 철회, 개인 데이터, 미디어와 참조 확인, Firebase, 완료다. 공식 권리가 있는 경우 보호 서비스를 닫은 채 별도 심사를 기다린다. 복원에서는 최신 저널로 접근 차단을 먼저 적용하고 같은 작업으로 정리한다. 서비스의 30일 목표와 보관 기간의 법적 결정은 구분한다.
 
@@ -80,12 +80,32 @@
 | `schema_migrations` | 직접 FK 없음 | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
 | `search_documents` | 직접 FK 없음 | 콘텐츠 정리 | 회원·일반 게시물 원문 색인 행 삭제 |
 | `search_fts` | FTS 파생 | 콘텐츠 정리 | 내용 제거 및 조인 삭제 또는 원본 참조 대사 |
-| `staff_challenges` | member_id → members.id | 자격·개인 설정 삭제 | 프로필·개인 식별자·세션·인증과 계정 설정 |
+| `staff_challenges` | grant_id → role_grants.id, member_id → members.id | 자격·개인 설정 삭제 | 프로필·개인 식별자·세션·인증과 계정 설정 |
 | `staff_credentials` | member_id → members.id | 자격·개인 설정 삭제 | 프로필·개인 식별자·세션·인증과 계정 설정 |
-| `stamp_items` | set_id → stamp_sets.id | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
+| `stamp_items` | set_id → stamp_sets.id, media_id → media_objects.id | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
 | `stamp_sets` | 직접 FK 없음 | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
-| `support_tickets` | member_id → members.id | 수신·개인 기능 삭제 | 회원 소유 기록 및 관련 조인 |
+| `support_tickets` | assignee_id → members.id, member_id → members.id | 수신·개인 기능 삭제 | 회원 소유 기록 및 관련 조인 |
 | `tag_discovery_snapshot` | 직접 FK 없음 | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
 | `tags` | 직접 FK 없음 | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
 | `terms_acceptances` | member_id → members.id | 자격·개인 설정 삭제 | 프로필·개인 식별자·세션·인증과 계정 설정 |
 | `usage_windows` | 직접 FK 없음 | 서비스 공용 | 회원 원문을 저장하지 않는 공용 분류·집계·제어 |
+
+## DEV-14 운영자 테이블
+
+| 테이블 | 확인된 FK와 식별 | 계정 삭제 처리 | 보호 데이터와 보존 |
+|---|---|---|---|
+| `staff_scopes` | grant_id → role_grants.id | 역할 철회 | 업무 범위만 유지 |
+| `staff_registration_slots` | grant_id → role_grants.id, member_id → members.id | 즉시 삭제 | 등록 코드 해시만 보유 |
+| `staff_sessions` | credential_id → staff_credentials.id, grant_id → role_grants.id, member_id → members.id | 즉시 철회 후 삭제 | 세션 해시와 수명 |
+| `staff_action_proofs` | session_id → staff_sessions.id | 세션 삭제 시 연쇄 삭제 | 증명 해시와 작업 목적 해시 |
+| `staff_role_requests` | requested_by/reviewed_by/target_id → members.id | 역할 철회 | 내부 ID, 상태·범위와 심사 이력 |
+| `staff_audit` | actor_id → members.id | 최소 기록 제한 | 감사 원문과 인증정보는 저장하지 않음 |
+| `staff_report_cases` | report_id → community_reports.id, assignee_id → members.id | 신고 설명 정리 후 최소 업무 상태 | 담당 및 조치 분류 |
+| `staff_support_actions` | ticket_id → support_tickets.id, actor_id → members.id, notice_id → personal_notices.id | 문의 삭제 시 연쇄 삭제 | 내부 메모·회신 링크 |
+| `staff_sanctions` | member_id/actor_id → members.id, report_id → community_reports.id | 최소 기록 제한 | 제재 상태·기간·사유 코드 |
+| `staff_rights_decisions` | actor_id → members.id | 공식 소유권 검토 | 증거 참조만 유지 |
+| `staff_recovery_cases` | requested_by/reviewed_by → members.id | 최소 기록 제한 | 대상·독립 심사 결과 |
+| `staff_backup_manifests` | recorded_by → members.id | 최소 기록 제한 | 백업 SHA·검증 및 시각 |
+| `staff_service_notices` | issuer_id → members.id | 서비스·발행 범위에 따라 유지 | 전문은 공지 전용 범위 |
+| `staff_limits` | 직접 FK 없음 | 서비스 공용 | 사용자 데이터 미포함 |
+| staff_editorial_reviews | opened_by/reviewed_by → members.id | 최소 기록 제한 | 합성 링크와 수정 이력의 내부 ID·상태 |

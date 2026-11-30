@@ -1,3 +1,3 @@
 # 운영 콘솔
 
-DEV-14에서 React와 TypeScript로 구현한다. 권한, URL과 운영 기능은 [아키텍처](../../ARCHITECTURE.md)와 [화면 인벤토리](../../SCREEN_INVENTORY.md)를 따른다.
+React와 TypeScript를 운영자 전용 Workers Static Assets에 연결한다. 로컬은 `npm run auth:emulator` → `npm run seed:staff` → `npm run dev:admin`을 실행한 뒤 `http://localhost:8790`을 연다. 운영용 인증 설정은 출시 승인을 전제로 한다. [일본어 운영자 안내](../../ADMIN_CONSOLE_GUIDE.md) · [아키텍처](../../ARCHITECTURE.md)

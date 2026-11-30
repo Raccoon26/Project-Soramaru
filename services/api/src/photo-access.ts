@@ -11,8 +11,9 @@ import { acceptedComment,memberVisible,postPhotoVisible,postVisible,requestTime,
 import {audioCoverSource} from './audio-catalog.ts';
 import {officialDue} from './official-authorization.ts';
 import {rewardVisible} from './reward-access.ts';
+import {staffRights} from './staff-effects.ts';
 
-export type PhotoContext='post'|'profile'|'album'|'comment'|'audio'|'notice'|'badge'|'card';
+export type PhotoContext='post'|'profile'|'album'|'comment'|'audio'|'notice'|'badge'|'card'|'stamp';
 export interface PhotoParent {kind:PhotoContext;id:string}
 export type PhotoVariant='full'|'thumb';
 
@@ -73,6 +74,13 @@ export class PhotoAccess {
           AND (d.recipients_public=1 OR EXISTS(SELECT 1 FROM badge_awards a WHERE a.member_id=?2 AND a.badge_id=b.id))`,
         params:[this.now,this.actor,parent.id],purpose:'gallery',
       };
+      case 'stamp':return {
+        sql:`${visibilityCte} SELECT DISTINCT c.publisher_id AS owner,i.media_id ${albumJoin}
+          JOIN photo_album_items pi ON pi.album_id=c.id JOIN stamp_items i ON i.media_id=pi.media_id
+          JOIN stamp_sets s ON s.id=i.set_id WHERE i.id=? AND a.rights_state='synthetic' AND ${galleryVisible(viewer,requestTime)}
+          AND s.state IN ('published','retired') AND s.rights_state='synthetic' AND ${staffRights('stamp','s.id',requestTime)}`,
+        params:[this.actor,this.now,parent.id],purpose:'gallery',
+      };
       case 'card':return {
         sql:`SELECT t.owner_id AS owner,t.media_id FROM card_deliveries d JOIN card_templates t ON t.id=d.template_id
           WHERE d.id=?3 AND d.member_id=?2 AND t.state='released' AND ${rewardVisible('t','card','?1')}
@@ -111,7 +119,7 @@ export class PhotoAccess {
   }
 
   async grants(parent:PhotoParent,ids:readonly string[],variant:PhotoVariant,mode:'relay'|'direct',signer?: DirectSigner) {
-    if(mode==='direct'&&(parent.kind==='card'||parent.kind==='badge')) throw new HttpError(403,'access_denied');
+    if(mode==='direct'&&(parent.kind==='card'||parent.kind==='badge'||parent.kind==='stamp')) throw new HttpError(403,'access_denied');
     const rows=await this.authorized(parent,ids,variant);
     if(rows.length!==ids.length) throw new HttpError(404,'not_found');
     // A direct URL grants bearer access until its TTL elapses.

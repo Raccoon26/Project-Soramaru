@@ -69,9 +69,9 @@ async function session(db,actor,n) {
 test('blank installation, ordered idempotent snapshots and checksum drift on real D1', () =>
   withRuntime(async ({DB}) => {
     const all = await migrations();
-    assert.equal(await migrate(DB),17);
+    assert.equal(await migrate(DB),19);
     const before = await query(DB,'SELECT checksum,applied_at FROM schema_migrations ORDER BY version').all();
-    assert.equal(await migrate(DB),17);
+    assert.equal(await migrate(DB),19);
     assert.deepEqual((await query(DB,'SELECT checksum,applied_at FROM schema_migrations ORDER BY version').all()).results,before.results);
     await assert.rejects(migrate(DB,[all[1],all[0]]),/sequence/);
     await assert.rejects(migrate(DB,[{...all[0],checksum:'0'.repeat(64)},...all.slice(1)]),/diverged/);
@@ -110,13 +110,13 @@ test('D1 v12 upgrades through v14 without changing an existing approved audio tr
     assert.ok(before);
     assert.equal(await migrate(DB,all.slice(0,13)),13);
     assert.equal(await migrate(DB,all.slice(0,13)),13);
-    assert.equal(await migrate(DB),17);
+    assert.equal(await migrate(DB),19);
     assert.deepEqual(await query(DB,'SELECT * FROM audio_tracks WHERE id=?',track).first(),before);
     const tableCount=await query(DB,`SELECT count(*) AS count FROM sqlite_schema
       WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'
       AND name NOT GLOB 'search_fts_*' AND name NOT GLOB 'album_fts_*'
       AND name NOT GLOB 'audio_search_fts_*'`).first('count');
-    assert.equal(tableCount,83);
+    assert.equal(tableCount,98);
   },false));
 
 test('member ledger, foreign keys, unavailable comment parents, duplicate reactions and badge grants', () =>
@@ -490,7 +490,7 @@ test('encrypted backup restores a separate database, validates data and reapplie
       const restored = await captureRows(target);
       assert.deepEqual(restored.tables,original.tables);
       assert.deepEqual(schemaIdentity(restored.schema),schemaIdentity(original.schema));
-      assert.equal(await migrate(target),17);
+      assert.equal(await migrate(target),19);
       await assert.rejects(restore(target,sealed,key,{through:now,entries:[]}),/empty/);
     },false);
     await withRuntime(async ({DB:target})=>{

@@ -3,7 +3,7 @@ import process from 'node:process';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { URL, pathToFileURL } from 'node:url';
 import { migrationLedger, migrations, simulator } from './local-backend.mjs';
-import { digest, isId } from '../services/api/src/platform.ts';
+import { digest, isId, schemaVersion } from '../services/api/src/platform.ts';
 
 const format = 1;
 const maxRows = 1200;
@@ -18,7 +18,10 @@ const expectedTables = ['schema_migrations',
   'collection_folders','collection_entries','recent_albums','tag_discovery_snapshot','discovery_backfill','post_photo_origins','audio_catalog','audio_tracks','audio_search_documents','playlists','playlist_tracks','official_audio_inspections','official_track_order','official_publication_audit','official_link_approvals',
   'birthday_card_opt_ins','badge_details','card_templates','card_deliveries','reward_operator_scopes','badge_award_details',
   'notification_entries','notification_watermarks','notification_preferences','personal_notices','push_installations',
-  'push_attempts','support_tickets','deletion_progress'];
+  'push_attempts','support_tickets','deletion_progress',
+  'staff_scopes','staff_registration_slots','staff_sessions','staff_action_proofs','staff_role_requests','staff_audit',
+  'staff_report_cases','staff_support_actions','staff_sanctions','staff_rights_decisions','staff_recovery_cases',
+  'staff_backup_manifests','staff_service_notices','staff_limits','staff_editorial_reviews'];
 const crypt = globalThis.crypto;
 const buffer = globalThis.Buffer;
 
@@ -78,7 +81,7 @@ async function unpack(envelope,key) {
 
 // Deletion journal is collected from the latest trusted database before restore.
 // Every entry is applied while the target remains unavailable to the application.
-export async function restore(db,envelope,key,journal) {
+export async function restore(db,envelope,key,journal,{isolateSessions=false}={}) {
   const saved = await unpack(envelope,key);
   const list = await migrations();
   if (!journal || !Number.isSafeInteger(journal.through) || journal.through < saved.at ||
@@ -122,6 +125,20 @@ export async function restore(db,envelope,key,journal) {
     if (!Number.isSafeInteger(entry.at) || entry.at < 1 || entry.at > journal.through) {
       throw new Error('Invalid deletion journal entry timestamp');
     }
+    if(entry.kind==='right') {
+      const handlers={
+        publication:`UPDATE official_publications SET state='withdrawn',authorization_until=0,version=version+1
+          WHERE id=? AND state IN ('draft','released')`,
+        badge:"UPDATE badge_catalog SET state='retired' WHERE id=? AND state<>'retired'",
+        card:"UPDATE card_templates SET state='withdrawn',version=version+1 WHERE id=? AND state<>'withdrawn'",
+        stamp:"UPDATE stamp_sets SET rights_state='revoked',version=version+1 WHERE id=? AND rights_state<>'revoked'",
+        link:'UPDATE official_link_approvals SET revoked_at=max(reviewed_at,?2) WHERE url=?1 AND revoked_at IS NULL',
+      };
+      if(!Object.hasOwn(handlers,entry.subject)||typeof entry.id!=='string'||
+        (entry.subject==='link'?!/^https:\/\/[a-z0-9.-]+\.invalid\/[a-zA-Z0-9/_-]*$/.test(entry.id):
+          entry.subject==='stamp'?!/^[a-z][a-z0-9_-]{0,39}$/.test(entry.id):!isId(entry.id))) throw new Error('Invalid rights journal entry');
+      return [db.prepare(handlers[entry.subject]).bind(entry.id,...(entry.subject==='link'?[entry.at]:[]))];
+    }
     if (entry.kind === 'post' || entry.kind === 'content' || entry.kind === 'comment') {
       if (!isId(entry.id)) throw new Error('Invalid deletion journal content ID');
       const table = entry.kind === 'comment' ? 'comments' : entry.kind === 'post' ? 'posts' : 'content_items';
@@ -153,6 +170,9 @@ export async function restore(db,envelope,key,journal) {
       db.prepare('DELETE FROM push_installations WHERE member_id=?').bind(entry.memberId),
       db.prepare('UPDATE member_sessions SET revoked_at=max(created_at,?1) WHERE member_id=?2 AND revoked_at IS NULL')
         .bind(entry.at,entry.memberId),
+      db.prepare('UPDATE staff_sessions SET revoked_at=max(created_at,?1) WHERE member_id=?2 AND revoked_at IS NULL')
+        .bind(entry.at,entry.memberId),
+      db.prepare('DELETE FROM staff_registration_slots WHERE member_id=?').bind(entry.memberId),
       db.prepare(`INSERT INTO scheduled_jobs(id,kind,dedupe_key,payload,required,state,run_at,max_attempts)
         SELECT ?3,'member_deletion','deletion:'||id,json_object('memberId',id),1,'ready',?2,10 FROM members
         WHERE id=?1 AND state='deleting' ON CONFLICT(dedupe_key) DO UPDATE SET state='ready',lease_until=NULL,
@@ -170,19 +190,39 @@ export async function restore(db,envelope,key,journal) {
     db.prepare("INSERT INTO album_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='album'"),
     db.prepare('INSERT INTO audio_search_fts(rowid,body) SELECT rowid,body FROM audio_search_documents'),
     ...attach.map(statement => db.prepare(statement)),...deletion,
+    ...(isolateSessions?[db.prepare('UPDATE staff_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through),
+      db.prepare('DELETE FROM staff_registration_slots'),db.prepare('DELETE FROM staff_challenges'),
+      db.prepare('DELETE FROM staff_action_proofs'),
+      db.prepare('UPDATE member_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through)]:[]),
   ]);
   return saved.at;
 }
 
 const archive = new URL('../.local/backend/backups/',import.meta.url);
 
+async function trustedJournal(db,after,through) {
+  const batch=await db.batch([
+    db.prepare('SELECT member_id AS memberId,requested_at AS at FROM deletion_requests WHERE requested_at>? AND requested_at<=? LIMIT 1201').bind(after,through),
+    db.prepare(`SELECT target_kind AS subject,target_id AS id,starts_at AS at FROM staff_rights_decisions
+      WHERE starts_at>? AND starts_at<=? AND state='withdrawn' AND target_kind<>'link' LIMIT 1201`).bind(after,through),
+    db.prepare(`SELECT 'link' AS subject,url AS id,revoked_at AS at FROM official_link_approvals
+      WHERE revoked_at>? AND revoked_at<=? LIMIT 1201`).bind(after,through),
+  ]);
+  const entries=[...batch[0].results,...batch.slice(1).flatMap(result=>result.results.map(entry=>({...entry,kind:'right'})))];
+  if(entries.length>maxRows) throw new Error('Trusted deletion and rights journal exceeds the rehearsal limit');
+  return {through,entries};
+}
+
 async function run() {
-  const [action,file] = process.argv.slice(2);
+  const [action,file,subject] = process.argv.slice(2);
+  const slot=process.env.SORAMARU_BACKUP_TEST_SLOT;
+  if(slot!==undefined&&!isId(slot)) throw new Error('Invalid synthetic backup test slot');
+  const sourceRuntime=()=>slot?simulator('test',{persist:true,slot}):simulator('local',{persist:true});
   const hex = process.env.SORAMARU_BACKUP_KEY;
   if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) throw new Error('Provide SORAMARU_BACKUP_KEY through the local process environment');
   const key = await backupKey(buffer.from(hex,'hex'));
   if (action === 'backup') {
-    const runtime = simulator('local',{ persist:true });
+    const runtime = sourceRuntime();
     try {
       const db = await runtime.getD1Database('DB');
       const envelope = await backup(db,key);
@@ -205,12 +245,42 @@ async function run() {
       if (JSON.stringify(schemaIdentity(actual.schema)) !== JSON.stringify(schemaIdentity(original.schema))) {
         throw new Error('Schema comparison failed');
       }
+      if(subject) {
+        if(!isId(subject)) throw new Error('Invalid synthetic recording actor');
+        const source=sourceRuntime();
+        try {
+          const live=await source.getD1Database('DB');
+          const at=Date.now(),manifest=crypt.randomUUID();
+          const result=await live.prepare(`INSERT INTO staff_backup_manifests
+            SELECT ?1,?2,?3,?4,?5,?6 WHERE EXISTS(SELECT 1 FROM members m JOIN role_grants g ON g.member_id=m.id
+              JOIN staff_scopes s ON s.grant_id=g.id AND s.scope='recovery' WHERE m.id=?2 AND m.state='active'
+              AND g.role='administrator' AND g.revoked_at IS NULL AND g.starts_at<=?5 AND (g.ends_at IS NULL OR g.ends_at>?5))
+            RETURNING id`).bind(manifest,subject,envelope.checksum,schemaVersion,at,original.at).all();
+          if(!result.results.length) throw new Error('Recording requires a synthetic recovery operator');
+          globalThis.console.log('Verified backup manifest ' + manifest);
+        } finally {await source.dispose();}
+      }
       globalThis.console.log('Synthetic restore data and schema verified');
     } finally {
       await runtime.dispose();
     }
+  } else if(action==='restore-approved'&&/^synthetic-\d+\.json$/.test(file??'')&&isId(subject??'')) {
+    const source=sourceRuntime(),rehearsal=simulator('test');
+    try {
+      const envelope=JSON.parse(await readFile(new URL(file,archive),'utf8'));
+      const saved=await unpack(envelope,key);
+      const db=await source.getD1Database('DB');
+      const approval=await db.prepare(`SELECT b.sha256 FROM staff_recovery_cases r JOIN staff_backup_manifests b ON b.id=r.subject_id
+        WHERE r.id=? AND r.kind='restore' AND r.state='approved' AND r.reviewed_by<>r.requested_by`).bind(subject).first();
+      if(approval?.sha256!==envelope.checksum) throw new Error('Verified backup and independent restore approval required');
+      const journal=await trustedJournal(db,saved.at,Date.now());
+      const target=await rehearsal.getD1Database('DB');
+      await restore(target,envelope,key,journal,{isolateSessions:true});
+      if((await target.prepare('PRAGMA foreign_key_check').all()).results.length) throw new Error('Rehearsal integrity check failed');
+      globalThis.console.log('Isolated D1 restoration passed with '+journal.entries.length+' trusted journal entries. R2 bytes are separate.');
+    } finally {await Promise.all([source.dispose(),rehearsal.dispose()]);}
   } else {
-    throw new Error('Choose backup or verify synthetic-<time>.json');
+    throw new Error('Choose backup, verify <archive> [synthetic actor], or restore-approved <archive> <request ID>');
   }
 }
 

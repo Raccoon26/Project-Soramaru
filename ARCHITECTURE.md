@@ -16,7 +16,7 @@
 | 운영 웹 | React·TypeScript, Workers Static Assets. 앱의 일반 API와 구분된 운영 전용 Worker. | DEV-14 |
 | CI | GitHub Actions Linux, 고정 버전 및 잠금 파일. 공식 Flutter 및 Actions 배포본. | DEV-00 |
 
-앱 통신 경로는 Flutter → 인증된 HTTPS API → D1이며 앱은 읽기 허가를 받은 객체를 R2 S3 HTTPS 주소에서 바로 다운로드한다. 로컬 전용 상태 확인 Worker는 Workers.dev, 프리뷰 URL, 리소스 바인딩을 비활성 구성한다. 운영 시에도 전용 `<worker>.<account>.workers.dev` 및 R2 S3 서비스 URL을 사용할 계획이다. 운영 웹과 정책/계정 삭제 요청 페이지는 별도 Worker HTTPS 호스트로 분리한다. 회원용 PC 웹은 공용 API와 접근성 적용 가능한 화면 계약을 이용해 이후 추가할 수 있다.
+앱 통신 경로는 Flutter → 인증된 HTTPS API → D1이며 앱은 읽기 허가를 받은 비공개 객체를 인증 Worker의 제한된 중계로 읽는다. 로컬 전용 상태 확인 Worker는 Workers.dev, 프리뷰 URL, 리소스 바인딩을 비활성 구성한다. 운영 시에도 전용 `<worker>.<account>.workers.dev` 및 R2 S3 서비스 URL을 사용할 계획이다. 운영 웹과 정책/계정 삭제 요청 페이지는 별도 Worker HTTPS 호스트로 분리한다. 회원용 PC 웹은 공용 API와 접근성 적용 가능한 화면 계약을 이용해 이후 추가할 수 있다.
 
 Cloudflare Vite 플러그인의 프로그램 구성은 현재 RC이며 잠금 파일로 고정한다. 로컬 개발·빌드는 워크스페이스에서 Vite 직접 명령을 실행한다. 계정 CLI 작업이 허가되는 단계에는 지원 Node 버전과 `cf`의 워크스페이스 동작을 재검증한다. 개발/테스트/운영의 Firebase 프로젝트 ID, D1, R2, Worker 이름과 시크릿을 분리한다. 개발·CI는 workerd 및 Firebase Emulator Suite 기반 테스트로 확장한다.
 
@@ -25,12 +25,12 @@ Cloudflare Vite 플러그인의 프로그램 구성은 현재 RC이며 잠금 �
 ## 미디어 흐름
 
 1. 멤버가 첨부 예약을 요청한다. 서버는 권한, 게시물 제한, 기간당 바이트와 할당량을 원자적으로 예약한다.
-2. 초기 업로드는 Worker가 크기를 제한하는 스트림으로 검역 스토리지에 적재한다. 단일 이미지 상한 800 KB와 썸네일 100 KB. 오디오는 일반 회원에서 차단하고 승인된 계정만 회당 최대 25 MiB/30분. 일정 수준 이상은 DEV-15에서 분할 업로드 여부를 재검토한다.
+2. 초기 업로드는 Worker가 크기를 제한하는 스트림으로 검역 스토리지에 적재한다. 단일 이미지 상한 800 KB와 썸네일 100 KB. 오디오는 일반 회원에서 차단하고 승인된 계정만 회당 최대 25 MiB/25분. 일정 수준 이상은 DEV-15에서 분할 업로드 여부를 재검토한다.
 3. 사진은 앱에서 방향 수정·리사이즈·재인코딩한다. 서버는 선언된 Content-Type과 매직 바이트, 포맷/해상도/청크 구조를 대조한다. 메타데이터 제거와 완전한 파일 검증이 가능한 경로만 승인한다. 격리 중인 객체는 읽기 서명 대상에서 제외된다.
-4. 게시/앨범/음성에 승인된 media ID를 연결한다. 소유자·게시 상태·차단 상태·리소스 종류를 확인해 최대 5분짜리 R2 GET(필요하면 별도 HEAD) URL을 발급한다. 즐겨찾기·다운로드 기록에는 객체 ID와 버전만 저장한다.
-5. 앱은 `Range` 및 `206 Content-Range`로 AAC를 직접 재생한다. 만료·네트워크 변경 후에는 새 URL을 받아 저장한 위치에서 재개한다. DEV-09에서 R2 S3, iOS AVPlayer/Android Media3의 실제 Range·갱신 행동을 검증한다. 직접 연결 제한이 켜지면 Worker 경유의 인증된 단일 Range와 요청 예산 모드로 전환하거나 운영 정책에 따라 재생을 제한한다.
+4. 게시물·앨범·음성에 승인된 미디어 ID를 연결한다. 소유자와 가시성·차단·권리·세션을 조회한 뒤 요청에 맞는 비공개 응답을 제공한다.
+5. 음성은 인증 Worker가 R2에서 단일 바이트 범위를 스트리밍한다. 재개는 위치 및 버전을 대조한다. R2 직접 서명은 별도 검토 대상으로 두며 보호 다운로드는 중계를 사용한다.
 
-콘텐츠는 AAC-LC .m4a 96kbps 기본, 128kbps는 업로드 승인 시 선택. 30분 기준 약 21.6MB/28.8MB이므로 기본 최대 25MiB는 128kbps 30분에 부족하다. 초기 128kbps는 최대 25MiB 및 약 27분 이내로 제한하고, 두 상한을 각각 검증한다. 스마트폰 녹음은 재생·삭제·재녹음을 지원하고 서버 변환은 피한다. 예상 패키지는 `just_audio`, `audio_service`, `audio_session`, `record`. 플랫폼 단일 플레이어 인스턴스가 재생 큐·미니 플레이어·시스템 컨트롤을 공유한다. 통화/포커스와 연결 해제 시 일시정지한다. 백그라운드 화면 유지 없이 재생하고, 임시 다운로드는 체크섬 확인 후 원자적으로 이동한다. 다운로드 음악은 기기 보호 및 계정 분리 대상으로, 일정 시간(초기 7일)마다 온라인 이용 권한을 갱신하고 로그아웃/삭제 시 정리한다. 즉시 회수가 필요한 콘텐츠는 다운로드 비허용으로 지정한다. [R2 서명 URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) · [just_audio](https://pub.dev/packages/just_audio) · [audio_service](https://pub.dev/packages/audio_service) · [record](https://pub.dev/packages/record)
+공식 게시용 음성은 AAC-LC .m4a 형식이며 96kbps가 기본이고 128kbps도 지원한다. 서버 검역은 25분과 25MiB를 각각 검증한다. 스마트폰 녹음은 저장·재생·재녹음을 지원하고 서버 인코딩을 피한다. 오프라인 이용은 암호화된 계정별 저장소에서 72시간·세션·콘텐츠 만료 중 빠른 경계를 사용한다. [오디오 재생](AUDIO_PLAYBACK_GUIDE.md) · [음성 권리](AUDIO_RIGHTS_GUIDE.md) · [오프라인 이용](OFFLINE_RIGHTS_GUIDE.md)
 
 ## 일관성과 장애
 
@@ -95,3 +95,7 @@ JST 회원증 표시는 D1의 가입 시각으로 계산한다. Flutter M03~M05�
 ## DEV-13 알림·지원·계정 삭제
 
 도메인 Outbox를 인앱 알림으로 투영하고 현재 열람 자격을 목록·집계·발송에서 검증한다. 토큰별 외부 전달은 별도 상태다. 삭제는 D1 초입 접근 차단 후 R2와 Firebase를 단계적으로 정리한다.
+
+## DEV-14 운영 웹 경계
+
+React TypeScript 정적 자산을 관리자 Worker에서 제공한다. 운영자 전용 `/v1/staff/*`에는 세션, 현재 권한, 최소 스코프 및 변경 정책을 적용한다. Vite 개발에서만 Firebase Auth Emulator와 회원 Worker를 같은 workerd에 올려 D1/R2 잠금을 공유한다. 회원 API와 공개 삭제 웹에는 관리자 쿠키를 사용하지 않는다. 빌드 기본값에서 연결되지 않은 운영자 API는 닫혀 있다. [API](API_DESIGN.md) · [WebAuthn](WEBAUTHN_GUIDE.md)
