@@ -95,14 +95,17 @@ export class MediaStore {
         (id,owner_id,request_key,reserved_bytes,mime,state,created_at,expires_at,updated_at,purpose,expected_sha,variant_id,comment_scope,official_publication)
       SELECT ?1,?2,?3,?4,?5,'reserved',?6,?7,?6,?11,?12,?13,
         coalesce((SELECT comment_scope FROM media_reservations WHERE id=?13),?14),?15
-      FROM media_capacity WHERE singleton=1 AND held_bytes+2*?4<=?8
+      FROM media_capacity WHERE singleton=1 AND held_bytes+2*?4<=min(?8,
+        coalesce((SELECT byte_limit FROM staff_limits WHERE name='total'),?8))
         AND EXISTS (SELECT 1 FROM members WHERE id=?2 AND state='active')
         AND coalesce((SELECT pending FROM media_owner_capacity WHERE owner_id=?2),0)<?9
         AND ((?15 IS NULL AND held_bytes-(SELECT held_bytes FROM official_media_pool WHERE id=1)+2*?4<=4000000000
           AND coalesce((SELECT held_bytes FROM media_owner_capacity WHERE owner_id=?2),0)
             -coalesce((SELECT sum(reserved_bytes) FROM media_reservations WHERE owner_id=?2 AND official_publication IS NOT NULL
-            AND state NOT IN ('cancelled','expired','deleted')),0)+?4<=?10)
-          OR (?15 IS NOT NULL AND (SELECT held_bytes FROM official_media_pool WHERE id=1)+2*?4<=3000000000))
+            AND state NOT IN ('cancelled','expired','deleted')),0)+?4<=min(?10,
+              coalesce((SELECT byte_limit FROM staff_limits WHERE name='owner'),?10)))
+          OR (?15 IS NOT NULL AND (SELECT held_bytes FROM official_media_pool WHERE id=1)+2*?4<=min(3000000000,
+            coalesce((SELECT byte_limit FROM staff_limits WHERE name='official'),3000000000))))
         AND ${guard.sql}
         AND (?13 IS NULL OR EXISTS(SELECT 1 FROM media_reservations root WHERE root.id=?13 AND root.owner_id=?2
           AND root.purpose IN ('post','gallery') AND root.state IN ('approved','attached') AND root.official_publication IS ?15))

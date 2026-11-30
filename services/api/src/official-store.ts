@@ -2,6 +2,7 @@ import {indexAudio,type AudioKind} from './audio-catalog.ts';
 import {moderate,postInput,tagValue} from './community-input.ts';
 import {HttpError} from './http.ts';
 import {officialGrant,officialKinds,officialSession,sessionValues,type OfficialKind} from './official-authorization.ts';
+import {staffPublicationDeadline,staffRights} from './staff-effects.ts';
 import type {MembershipContext} from './membership-store.ts';
 import {indexedText} from './search-index.ts';
 import {isId,query,type Database,type Statement} from './platform.ts';
@@ -41,17 +42,18 @@ function idOf(value:unknown) {
   return value;
 }
 function jstDate(now:number) {return new Date(now+9*3_600_000).toISOString().slice(0,10);}
-function validLink(value:unknown) {
+function validLink(value:unknown,synthetic:boolean) {
   if(value===null||value==='') return null;
   if(typeof value!=='string'||value.length>500||/\s|\\/u.test(value)||[...value].some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)) return invalid();
   try {
     const link=new URL(value);
-    if(link.protocol==='https:'&&allowedHosts.has(link.hostname)&&!link.username&&!link.password&&!link.port&&!link.hash) return link.href;
+    const allowed=allowedHosts.has(link.hostname)||synthetic&&link.hostname.endsWith('.invalid')&&!link.search;
+    if(link.protocol==='https:'&&allowed&&!link.username&&!link.password&&!link.port&&!link.hash) return link.href;
   } catch {return invalid();}
   return invalid();
 }
 
-export function publicationFields(data:Record<string,unknown>,kind:OfficialKind,now:number):Fields {
+export function publicationFields(data:Record<string,unknown>,kind:OfficialKind,now:number,synthetic=false):Fields {
   if(Object.keys(data).some(key=>!requestFields.includes(key))) return invalid();
   const audio=audioKinds.includes(kind);
   const rawTracks=data.tracks??[], rawPhotos=data.photos??[];
@@ -73,7 +75,7 @@ export function publicationFields(data:Record<string,unknown>,kind:OfficialKind,
   const wordDate=data.wordDate??null;
   if(wordDate!==null&&(kind!=='word'||typeof wordDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(wordDate)||
     jstDate(publishAt||now)!==wordDate)) return invalid();
-  const link=validLink(data.link??null);
+  const link=validLink(data.link??null,synthetic);
   if(link!==null&&kind!=='notice') return invalid();
   const important=data.important??false;
   const rawTags=data.tags??[];
@@ -101,10 +103,12 @@ export class PublishingStore {
   private readonly db:Database;
   private readonly ctx:MembershipContext;
   private readonly now:number;
-  constructor(db:Database,ctx:MembershipContext,now:number) {
+  private readonly synthetic:boolean;
+  constructor(db:Database,ctx:MembershipContext,now:number,synthetic=false) {
     this.db=db;
     this.ctx=ctx;
     this.now=now;
+    this.synthetic=synthetic;
     this.owner=ctx.member.id;
   }
 
@@ -161,7 +165,7 @@ export class PublishingStore {
       action==='withdrawn'&&row.state!=='released'||action==='released'&&row.state==='released'&&row.publish_at<=this.now) throw new HttpError(409,'conflict');
     const previous=JSON.parse(row.body) as Fields;
     const editing=action==='edited'||action==='released';
-    const data=editing?publicationFields({...previous,publishAt:row.publish_at,...input},row.kind,this.now):previous;
+    const data=editing?publicationFields({...previous,publishAt:row.publish_at,...input},row.kind,this.now,this.synthetic):previous;
     const state=action==='cancelled'?'cancelled':action==='withdrawn'?'withdrawn':action==='released'?'released':row.state;
     const publishAt=state==='released'?(row.state==='released'&&row.publish_at<=this.now?row.publish_at:data.publishAt||this.now):data.publishAt;
     if(state==='released') {
@@ -178,9 +182,10 @@ export class PublishingStore {
     const changed=`EXISTS(SELECT 1 FROM official_publications WHERE id='${row.id}' AND mutation='${mutation}' AND version=${next})`;
     const statements=[
       query(db,`UPDATE official_publications SET body=?1,state=?2,publish_at=?3,word_date=?4,updated_at=?5,version=version+1,mutation=?6,
-          authorization_id=?16,authorization_until=?17
+          authorization_id=?16,authorization_until=max(0,min(?17,${staffPublicationDeadline('official_publications.id')}+1))
         WHERE id=?7 AND version=?8 AND owner_id=?9 AND
           ${officialSession('?9','?10','?11','?12','?13','?5')} AND ${officialGrant('owner_id','identity_id','kind','?5')}
+          AND (?2<>'released' OR max(?3,?5)<=${staffPublicationDeadline('official_publications.id')})
           AND (?14=0 OR (${officialGrant('owner_id','identity_id',"'download'",'?5')}))
           AND NOT EXISTS(SELECT 1 FROM json_each(?15) j WHERE NOT EXISTS(SELECT 1 FROM media_reservations r
             WHERE r.id=j.value AND r.official_publication=?7 AND r.owner_id=?9 AND r.state IN ('approved','attached')))
@@ -200,6 +205,10 @@ export class PublishingStore {
     ];
     if(state==='released') {
       statements.push(...this.project(row,data,publishAt,next,changed));
+      if(audioKinds.includes(row.kind)) statements.push(query(db,`UPDATE audio_catalog SET
+        stream_allowed=stream_allowed AND ${staffRights('publication','audio_catalog.content_id','?1','stream')},
+        download_allowed=download_allowed AND ${staffRights('publication','audio_catalog.content_id','?1','download')}
+        WHERE content_id=?2 AND ${changed}`,this.now,row.id));
       statements.push(query(db,`UPDATE media_reservations SET state='attached',updated_at=? WHERE official_publication=?
         AND state='approved' AND (id IN (SELECT value FROM json_each(?)) OR variant_id IN (SELECT value FROM json_each(?))) AND ${changed}`,
         this.now,row.id,JSON.stringify([...data.tracks.map(track=>track.mediaId),...data.photos,...(data.coverId?[data.coverId]:[])]),

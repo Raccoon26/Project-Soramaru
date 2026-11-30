@@ -121,3 +121,7 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-13 알림·지원·계정 삭제
 
 일본어 앱 알림, 설정·지원 및 삭제 관련 안내는 [알림](NOTIFICATION_GUIDE.md), [계정 삭제](ACCOUNT_DELETION_GUIDE.md), [스토어 준비](STORE_COMPLIANCE_GUIDE.md)에 있다. 운영 자격을 설정하지 않은 로컬 시험에는 합성 데이터를 사용한다.
+
+## DEV-14 운영자 개발
+
+`npm run auth:emulator`, `npm run seed:staff`, `npm run dev:admin` 순서로 시작한다. 브라우저에서 `http://localhost:8790`을 사용한다. `npm run build:admin`은 배포하지 않고 번들만 검사한다. [일본어 운영자 안내](ADMIN_CONSOLE_GUIDE.md) · [검증 기록](TEST_REPORT.md)

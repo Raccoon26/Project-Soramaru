@@ -24,6 +24,7 @@ const notificationLabels = {
   'birthday_card.delivered': 'お誕生日カードが届きました',
   'anniversary_card.delivered': '入会記念カードが届きました',
   'personal.notice': 'あなたへのお知らせ',
+  'service.notice': 'サービスからのお知らせ',
 };
 
 final _identifier = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');

@@ -8,6 +8,7 @@ import { Budget } from './cost.ts';
 import { EdgeBurst, allowRate } from './rate.ts';
 import type { TrustedNetwork } from './rate.ts';
 import { failure, HttpError, jsonResponse, validateUrl } from './http.ts';
+import {maintainStaff} from './staff-effects.ts';
 import { enqueue, outboxHandler, runJobs } from './jobs.ts';
 import { MediaStore } from './media.ts';
 import { auditStatement } from './writes.ts';
@@ -249,6 +250,8 @@ export async function scheduled(controller: ScheduledInvocation | null, bindings
     await runJobs(env.DB,{
       expire_uploads:async () => {
         await store.expire();
+        const staffMaintenance=await budget.admit('essential',{d1Reads:90,d1Writes:62,d1IndexWrites:65},Date.now());
+        if(staffMaintenance.allowed) await maintainStaff(env.DB,Date.now());
         if(normal) {await pruneRetiredOfficialMedia(env.DB,now);await store.pruneUnreferenced();}
       },
       ...(normal?{publish_notice:async (payload:unknown)=>{

@@ -37,6 +37,9 @@ const documents = [
   'NOTIFICATION_COST_MODEL.md', 'STORE_COMPLIANCE_GUIDE.md', 'TERMS_JA.md',
   'PRIVACY_JA.md', 'FAQ_JA.md', 'SUPPORT_JA.md',
 ];
+documents.push('ADMIN_CONSOLE_GUIDE.md','ADMIN_AUTHENTICATION_GUIDE.md','WEBAUTHN_GUIDE.md','STAFF_PERMISSION_MATRIX.md',
+  'OFFICIAL_IDENTITY_APPROVAL_GUIDE.md','SUPPORT_OPERATIONS_GUIDE.md','RIGHTS_APPROVAL_GUIDE.md','ADMIN_AUDIT_GUIDE.md',
+  'EMERGENCY_OPERATION_GUIDE.md','ADMIN_COST_MODEL.md','ADMIN_BACKUP_RESTORE_GUIDE.md');
 const rows = (filename, pattern) =>
   read(filename).split(/\r?\n/).filter((line) => pattern.test(line))
     .map((line) => line.split('|').slice(1, -1).map((value) => value.trim()));

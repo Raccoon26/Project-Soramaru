@@ -112,8 +112,14 @@ class _OfficialNoticesState extends State<OfficialNotices> {
             if (item['link'] case final String link
                 when widget.id != null || widget.linksOnly)
               OutlinedButton(
-                onPressed: () => _external(context, link),
-                child: const Text('チケット・グッズの案内を開く'),
+                onPressed: Uri.parse(link).host.endsWith('.invalid')
+                    ? null
+                    : () => _external(context, link),
+                child: Text(
+                  Uri.parse(link).host.endsWith('.invalid')
+                      ? '合成リンク（開発用）'
+                      : 'チケット・グッズの案内を開く',
+                ),
               ),
           ],
         ],

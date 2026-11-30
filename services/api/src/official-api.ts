@@ -116,7 +116,7 @@ export async function handleOfficial(request:Request,url:URL,target:Target,env:E
     return ok({capabilities,storage:storage?{used:storage.held,limit:3_000_000_000}:null});
   }
   if(!capabilities.length) throw new HttpError(403,'access_denied');
-  const store=new PublishingStore(db,context,now);
+  const store=new PublishingStore(db,context,now,env.APP_ENV==='local'||env.APP_ENV==='test');
   if(target.kind==='publications') {
     if(read) return ok({items:await store.visibleHistory()});
     const input=await readJson(request,4096);

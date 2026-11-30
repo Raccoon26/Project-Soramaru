@@ -451,7 +451,7 @@ class _CommentBoardState extends State<CommentBoard> {
                 ),
                 if ((row['body'] as String).isNotEmpty)
                   Text(row['body'] as String),
-                if (stamp != null) StampBadge(stamp),
+                if (stamp != null) StampBadge(stamp, api: api),
                 if (api.hasPhotos && pointers.isNotEmpty)
                   PhotoStrip(
                     api,
@@ -562,7 +562,7 @@ class _CommentBoardState extends State<CommentBoard> {
                         child: const Text('写真を外す'),
                       ),
                     if (stamp case final chosen?)
-                      StampBadge(chosen, compact: true),
+                      StampBadge(chosen, compact: true, api: api),
                     if (stamp != null)
                       IconButton(
                         tooltip: 'スタンプを外す',
@@ -642,7 +642,7 @@ class _CommentBoardState extends State<CommentBoard> {
                         PhotoJobs(api).discard(selectedDraft, previous),
                       );
                     }
-                  }),
+                  }, api: api),
                 ),
             ],
           ),
@@ -716,9 +716,10 @@ class _CommentBoardState extends State<CommentBoard> {
 }
 
 class StampBadge extends StatelessWidget {
-  const StampBadge(this.data, {this.compact = false, super.key});
+  const StampBadge(this.data, {this.compact = false, this.api, super.key});
   final Json data;
   final bool compact;
+  final Community? api;
   @override
   Widget build(BuildContext context) {
     final (icon, tint) = switch (data['icon']) {
@@ -731,6 +732,9 @@ class StampBadge extends StatelessWidget {
       'flower' => (Icons.local_florist_outlined, const Color(0xffffdfe0)),
       _ => (Icons.waving_hand_outlined, const Color(0xffd5f0ec)),
     };
+    final client = api;
+    final mediaId = data['mediaId'];
+    final stampId = data['id'];
     return Semantics(
       label: data['description'] as String,
       excludeSemantics: true,
@@ -744,7 +748,17 @@ class StampBadge extends StatelessWidget {
           spacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(icon, color: Palette.ink, size: compact ? 18 : 28),
+            if (client != null && mediaId is String && stampId is String)
+              SizedBox.square(
+                dimension: compact ? 36 : 56,
+                child: RemotePhoto(
+                  client,
+                  PhotoPointer('stamp', stampId, mediaId),
+                  thumb: false,
+                ),
+              )
+            else
+              Icon(icon, color: Palette.ink, size: compact ? 18 : 28),
             Text(
               data['label'] as String,
               style: const TextStyle(color: Palette.ink),
@@ -757,10 +771,17 @@ class StampBadge extends StatelessWidget {
 }
 
 class StampPanel extends StatefulWidget {
-  const StampPanel(this.items, this.selected, this.onSelect, {super.key});
+  const StampPanel(
+    this.items,
+    this.selected,
+    this.onSelect, {
+    this.api,
+    super.key,
+  });
   final List<Json>? items;
   final String? selected;
   final ValueChanged<Json> onSelect;
+  final Community? api;
   @override
   State<StampPanel> createState() => _StampPanelState();
 }
@@ -809,7 +830,7 @@ class _StampPanelState extends State<StampPanel> {
                     onTap: () => widget.onSelect(entry),
                     child: OutlinedButton(
                       onPressed: () => widget.onSelect(entry),
-                      child: StampBadge(entry, compact: true),
+                      child: StampBadge(entry, compact: true, api: widget.api),
                     ),
                   ),
               ],

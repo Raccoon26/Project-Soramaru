@@ -37,6 +37,8 @@ export async function requestDeletion(db:Database,identity:FirebaseIdentity,rece
     query(db,`UPDATE members SET state='deleting',revoked_before=max(revoked_before,?1),updated_at=?1,version=version+1
       WHERE id IN (${owns})`,now,id),
     query(db,`UPDATE member_sessions SET revoked_at=max(created_at,?1) WHERE member_id IN (${owns}) AND revoked_at IS NULL`,now,id),
+    query(db,`UPDATE staff_sessions SET revoked_at=?1 WHERE member_id IN (${owns}) AND revoked_at IS NULL`,now,id),
+    query(db,`DELETE FROM staff_registration_slots WHERE ?1>=0 AND member_id IN (${owns})`,now,id),
     query(db,`UPDATE role_grants SET revoked_at=max(starts_at,?1) WHERE member_id IN (${owns}) AND revoked_at IS NULL`,now,id),
     query(db,`UPDATE content_operator_grants SET revoked_at=max(starts_at,?1) WHERE member_id IN (${owns}) AND revoked_at IS NULL`,now,id),
     query(db,`UPDATE official_identities SET active=0 WHERE ?1>=0 AND member_id IN (${owns})`,now,id),
@@ -76,7 +78,7 @@ const cleanup = [
   ...['collection_folders','recent_albums','favorite_tags','playlists'].map(t=>own(t,'owner_id=?1')),
   own('favorite_members','owner_id=?1 OR target_id=?1'),own('blocks','blocker_id=?1 OR blocked_id=?1'),
   ...['applied_badges','badge_awards','card_deliveries','birthday_card_opt_ins','member_profiles','terms_acceptances',
-    'policy_acceptances','staff_challenges','staff_credentials','idempotency_keys','notification_reads',
+    'policy_acceptances','staff_challenges','staff_registration_slots','staff_sessions','staff_credentials','idempotency_keys','notification_reads',
     'notification_watermarks','notification_preferences','support_tickets','push_installations','member_sessions']
     .map(t=>own(t,t==='idempotency_keys'?'actor_id=?1':'member_id=?1')),
   own('notifications','recipient_id=?1 OR id IN (SELECT notification_id FROM notification_entries WHERE actor_id=?1)'),

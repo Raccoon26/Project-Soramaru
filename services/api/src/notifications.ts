@@ -11,7 +11,7 @@ import type {EventDelivery} from './jobs.ts';
 const interactions=['comment.created','reply.created','reaction.added'];
 const cardEvents=['card.delivered','welcome_card.delivered','birthday_card.delivered','anniversary_card.delivered'];
 const officialKinds=['post','notice','word','voice','radio','gallery'];
-export const notificationKinds=[...interactions,...cardEvents,'badge.awarded','personal.notice',
+export const notificationKinds=[...interactions,...cardEvents,'badge.awarded','personal.notice','service.notice',
   ...officialKinds.map(kind=>'official.'+kind)];
 const windowMs=90*86_400_000;
 
@@ -40,6 +40,8 @@ function officialVisible(id:string,now:string,viewer?:string) {
     AND (o.kind<>'post' OR EXISTS(SELECT 1 FROM posts p WHERE p.id=o.id AND p.state='approved'))
     AND (o.kind='post' OR EXISTS(SELECT 1 FROM content_items c WHERE c.id=o.id AND c.state='approved' AND c.visibility='members')))`;
 }
+const serviceVisible=(id:string,now:string)=>`EXISTS(SELECT 1 FROM staff_service_notices s
+  WHERE s.id=${id} AND s.publish_at<=${now} AND s.withdrawn_at IS NULL)`;
 const visible=`(n.recipient_id IS NULL OR n.recipient_id=?1) AND n.created_at BETWEEN ?2-${windowMs} AND ?2 AND
   CASE
     WHEN n.event_kind IN ('comment.created','reply.created','reaction.added') THEN ${interactionVisible}
@@ -52,6 +54,7 @@ const visible=`(n.recipient_id IS NULL OR n.recipient_id=?1) AND n.created_at BE
       AND (t.kind<>'birthday' OR EXISTS(SELECT 1 FROM birthday_card_opt_ins WHERE member_id=?1)))
     WHEN n.event_kind='personal.notice' THEN EXISTS(SELECT 1 FROM personal_notices p
       WHERE p.id=n.target_id AND p.recipient_id=?1 AND p.publish_at<=?2 AND p.withdrawn_at IS NULL)
+    WHEN n.event_kind='service.notice' THEN ${serviceVisible('n.target_id','?2')}
     ELSE 0 END`;
 const isRead=`(n.read_at IS NOT NULL OR e.sequence<=coalesce((SELECT sequence FROM notification_watermarks WHERE member_id=?1),0)
   OR EXISTS(SELECT 1 FROM notification_reads r WHERE r.member_id=?1 AND r.notification_id=n.id))`;
@@ -71,6 +74,9 @@ function eventTarget(event: Parameters<EventDelivery>[0]) {
       return {kind:'official.'+p['kind'],targetKind:p['kind'],target,recipient:null,actor:null,post:null,comment:null,version};
   }
   const recipient=id('recipientId'),target=id('targetId');
+  if(event.kind==='service.notice'&&target) {
+    return {kind:event.kind,targetKind:'personal',target,recipient:null,actor:null,post:null,comment:null,version:1};
+  }
   if(!recipient||!target) return null;
   if (interactions.includes(event.kind)) {
     const actor=id('actorId'),post=id('postId'),comment=id('commentId');
@@ -90,7 +96,8 @@ export async function projectNotification(db:Database,event:Parameters<EventDeli
   if(!entry) return;
   await db.batch([
     query(db,`INSERT INTO notifications(id,recipient_id,event_kind,target_kind,target_id,dedupe_key,created_at)
-      SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE (?2 IS NOT NULL OR ${officialVisible('?5','?7')})
+      SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE (?2 IS NOT NULL OR
+        CASE WHEN ?3='service.notice' THEN ${serviceVisible('?5','?7')} ELSE ${officialVisible('?5','?7')} END)
       ON CONFLICT DO NOTHING`,event.id,entry.recipient,entry.kind,entry.targetKind,entry.target,'inbox:'+event.id,now),
     query(db,`INSERT INTO notification_entries(notification_id,actor_id,post_id,comment_id,source_version)
       SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM notifications WHERE id=?1)
@@ -121,7 +128,7 @@ export class Inbox {
     const rows=(await query(this.db,`${inboxRows}SELECT n.id,n.event_kind kind,n.target_kind targetKind,n.target_id targetId,e.post_id postId,
       e.comment_id commentId,n.created_at createdAt,e.sequence,${isRead} AS seen
       FROM candidates n JOIN notification_entries e ON e.notification_id=n.id WHERE ${visible} AND e.sequence<=?3 AND e.sequence<?4
-        ${personal?"AND n.event_kind='personal.notice'":''} ORDER BY e.sequence DESC LIMIT ?5`,
+        ${personal?"AND n.event_kind IN ('personal.notice','service.notice')":''} ORDER BY e.sequence DESC LIMIT ?5`,
     this.member,this.now,cutoff,cursor?.created??cutoff+1,limit+1).all<{
       id:string;kind:string;targetKind:string;targetId:string;postId:string|null;commentId:string|null;createdAt:number;sequence:number;seen:number;
     }>()).results;
@@ -160,7 +167,9 @@ export class Inbox {
   async notice(id:string) {
     const notice=await query(this.db,`SELECT p.id,p.title,p.body,p.publish_at AS publishedAt,
       '運営からのお知らせ' AS issuer FROM personal_notices p
-      WHERE p.id=?3 AND p.recipient_id=?1 AND p.publish_at<=?2 AND p.withdrawn_at IS NULL`,this.member,this.now,id).first();
+      WHERE p.id=?3 AND p.recipient_id=?1 AND p.publish_at<=?2 AND p.withdrawn_at IS NULL
+      UNION ALL SELECT id,title,body,publish_at,'運営からのお知らせ' FROM staff_service_notices s
+      WHERE s.id=?3 AND s.publish_at<=?2 AND s.withdrawn_at IS NULL LIMIT 1`,this.member,this.now,id).first();
     if(!notice) throw new HttpError(404,'not_found');
     return notice;
   }

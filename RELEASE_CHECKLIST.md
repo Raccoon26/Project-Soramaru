@@ -94,3 +94,10 @@ DEV-00에서 배포 및 스토어 등록을 수행하지 않는다. 아래는 DE
 ## DEV-13 알림·지원·계정 삭제
 
 실제 APNs/FCM 실기기 전달, 개발 인증과 자동 연결 배제, 일본어 법적 문서와 운영자 연락처, Google Play Data safety의 HTTPS 삭제 주소, 복구 저널 승인 및 Android/iOS 전체 검증을 출시 전에 확인한다.
+
+## DEV-14 출시 확인
+
+- 운영 환경의 전용 HTTPS Origin/RP, DNS·실제 Firebase/Cloudflare·FCM 승인 및 배포 권한을 검토한다.
+- Windows Hello, 동기화 패스키와 물리 보안 키의 인증·복구를 확인한다.
+- 실제 관리자·두 번째 승인자의 신원 인수, 실물 복구 수단, 감사·보존 정책 및 R01~R05를 승인한다.
+- iOS 빌드와 양 플랫폼 기기, 공식 전달 및 저장·CPU·청구량, D1 Time Travel/R2 복구를 검증한다.

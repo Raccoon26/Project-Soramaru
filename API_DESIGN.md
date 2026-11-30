@@ -113,3 +113,20 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 ## DEV-13 알림·지원·계정 삭제
 
 `GET /v1/notifications` 및 `/unread`, `/personal[/:id]`, `/:id`; `PUT /v1/notifications/read-all` 및 `/:id/read`를 제공한다. `GET/PUT /v1/me/notification-preferences`, `PUT/DELETE /v1/push-installations/:id`, `GET /v1/help`, `POST /v1/help/tickets`를 제공한다. 앱·웹 삭제는 각각 `POST /v1/me/deletion-requests`와 `POST /v1/public/deletion-requests`다. `GET /v1/public/deletion-status`는 만료형 접수 코드만 받는다.
+
+## DEV-14 관리자 전용 계약
+
+| 경로 | 계약 |
+|---|---|
+| `POST /v1/staff/auth/{token,begin,verify}` | 로컬 Firebase 신원 및 WebAuthn 등록·로그인·추가 인증 |
+| `POST /v1/staff/auth/{accept-role,recover-credential,logout}` | 독립 승인 수령, 자격 복구 승인 수령, 이전 세션 종료 |
+| `GET /v1/staff/auth/{session,credentials}` | 스코프 및 만료, 본인에게 등록된 자격 별칭과 상태 |
+| `GET /v1/staff/moderation/{members,reports,posts,comments}` | 업무 범위별 제한 조회. `members/:id`와 `reports/:id`는 `reason` 조회 기록 |
+| `GET /v1/staff/support/{tickets,notices}`, `GET /v1/staff/privacy/deletion` | 문의와 개인·전체 공지, 삭제 진행. `tickets/:id`는 `reason` 조회 기록 |
+| `GET /v1/staff/official/{publications,badges,cards,stamps,rights,roles,reviews}` | 발행·권리·독립 승인·링크 및 수정 심사 조회 |
+| `GET /v1/staff/operations/{status,jobs,push,audit,backups,recovery}` | 로컬 상태·작업, 푸시 시도, 감사·복원 목록 |
+| `POST /v1/staff/actions` | `action`, 서버 허용 이유 코드와 대상별 입력. 중요 변경은 정확한 요청에 결합된 `X-Staff-Proof`. |
+
+POST는 정확한 Origin과 `X-Staff-Request: 1`을 요구한다. 요청마다 최대 25개 목록 항목, 세션·필터를 묶은 15분 커서, 보호 응답 `no-store`, 기존 오류 코드를 사용한다. 승인된 신고 첨부 JPEG는 `GET /v1/staff/moderation/media/:id?report=…&reason=…`에서 참조 확인 뒤 내려준다.
+
+합성 스탬프 이미지는 `parent=stamp`와 스탬프 ID를 가진 기존 인증 미디어 중계로 내려준다. 갤러리와 스탬프 권리를 모두 확인하며 공유 URL 제공을 차단한다.

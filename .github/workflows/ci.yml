@@ -39,9 +39,35 @@ jobs:
       - run: npm test
       - run: npm install --prefix .local/sdk/firebase --ignore-scripts --no-audit --no-fund firebase-tools@15.37.0
       - run: npm run test:membership
+      - name: Verify admin console with a virtual passkey
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SORAMARU_CHROME="$(command -v google-chrome)"
+          mkdir -p .local
+          node tools/firebase-emulator.mjs start >.local/staff-ci-firebase.log 2>&1 &
+          firebase_pid=$!
+          admin_pid=''
+          trap 'kill "$firebase_pid" ${admin_pid:+"$admin_pid"} 2>/dev/null || true' EXIT
+          for attempt in {1..50}; do
+            if curl --silent --fail --max-time 1 http://127.0.0.1:9099/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run seed:staff
+          node tools/staff-local.mjs >.local/staff-ci-worker.log 2>&1 &
+          admin_pid=$!
+          for attempt in {1..35}; do
+            if curl --silent --fail --max-time 1 http://localhost:8790/v1/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:staff:browser
+          kill "$admin_pid"
+          wait "$admin_pid" || true
+          admin_pid=''
       - run: npm run db:migrate
       - run: npm run smoke:api
       - run: npm run build:api
+      - run: npm run build:admin
 
   flutter:
     name: Flutter lint, test and Android build
