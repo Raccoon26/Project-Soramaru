@@ -5,7 +5,7 @@
 저장소의 E: 환경 설정을 적용한 뒤 실행한다.
 
 ```powershell
-npm install --prefix .local/sdk/firebase --ignore-scripts --no-audit --no-fund firebase-tools@15.37.0
+npm install --prefix .local/sdk/firebase --ignore-scripts --no-audit --no-fund firebase-tools@15.37.0 cross-spawn@7.1.2
 npm run db:migrate
 npm run auth:emulator
 ```
@@ -23,3 +23,5 @@ npm run auth:emulator
 ## DEV-08 연동
 
 2026-11-27 레지스트리 최신 Firebase CLI는 15.37.0이다. 개발 도구에 중간 항목 14개가 남아 있다. 직접 의존성은 firebase-tools이며 Pub/Sub, OpenTelemetry, archiver, glob, minimatch, UUID 등을 포함한 나머지는 전이 패키지다. 네 가지 원문 advisory ID는 GHSA-8988-4f7v-96qf, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-w5hq-g745-h8pq다. Auth Emulator는 루프백 및 합성 데이터 전용이며 운영 의존성 검사와 분리한다. 호환 업그레이드가 확인될 때 재검사한다.
+
+2026-12-01 Windows 개발 경로의 신규 Critical 항목을 확인하여 루트 잠금 파일과 별도 Firebase 도구의 `cross-spawn`을 7.1.2로 갱신했다. 루트 취약점 0건, Firebase CLI는 중간 14건·Critical 0건이고 로컬 Auth Emulator 회귀가 통과했다. [GitHub 보안 권고](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)

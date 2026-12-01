@@ -412,6 +412,7 @@ class ReactionControl extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.count,
+    this.capped = false,
     this.selected = false,
     this.selectedColor = Palette.pinkContrast,
     this.onPressed,
@@ -419,6 +420,7 @@ class ReactionControl extends StatelessWidget {
   final IconData icon;
   final String label;
   final int count;
+  final bool capped;
   final bool selected;
   final Color selectedColor;
   final VoidCallback? onPressed;
@@ -427,7 +429,7 @@ class ReactionControl extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: '$label $count件',
+    label: capped ? '$label $count件以上' : '$label $count件',
     onTap: onPressed,
     excludeSemantics: true,
     child: TextButton(
@@ -440,7 +442,7 @@ class ReactionControl extends StatelessWidget {
       child: Wrap(
         spacing: Space.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [Icon(icon, size: 19), Text('$count')],
+        children: [Icon(icon, size: 19), Text(capped ? '$count+' : '$count')],
       ),
     ),
   );

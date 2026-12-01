@@ -78,7 +78,7 @@ export async function handleAudio(request:Request,url:URL,target:Target,env:Env,
   const searching=target.kind==='catalog'&&url.searchParams.has('q');
   const group=searching?'search':target.kind, batch=searching||target.kind==='download-grant'||target.kind==='downloadRenew'?1:4, session=context.session.id, member=context.member.id;
   const lease=`audio:${group}:${session}:${network}`;
-  if(batch===1||!reads.take(lease,now)) {
+  const reserve=async()=>{
     const budget=await new Budget(env.DB).admit(searching||downloads?'bulk':'standard',{requests:batch,d1Reads:(searching?3200:group==='catalog'?1700:downloads?520:90)*batch,
       d1Writes:9,d1IndexWrites:12,r2B:group==='stream'||group==='download'?batch:0},now,searching?['search_enabled']:metadata?[]:downloads?['media_grants_enabled','downloads_enabled']:['media_grants_enabled']);
     if(!budget.allowed) throw new HttpError(503,'cost_limited',60);
@@ -88,8 +88,9 @@ export async function handleAudio(request:Request,url:URL,target:Target,env:Env,
       {kind:'network',key:`audio:${group}:${network}`,limit:400},
     ],now,batch);
     if(!capacity.allowed) throw new HttpError(429,'rate_limited',capacity.retryAfter);
-    if(batch===4) reads.install(lease,now);
-  }
+  };
+  if(batch===1) await reserve();
+  else await reads.claim(lease,now,reserve);
 
   const catalog=new AudioCatalog(env.DB,member,now),id=target.id;
   if(id!==undefined&&!isId(id)) throw new HttpError(404,'not_found');

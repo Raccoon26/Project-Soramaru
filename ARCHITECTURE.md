@@ -99,3 +99,8 @@ JST 회원증 표시는 D1의 가입 시각으로 계산한다. Flutter M03~M05�
 ## DEV-14 운영 웹 경계
 
 React TypeScript 정적 자산을 관리자 Worker에서 제공한다. 운영자 전용 `/v1/staff/*`에는 세션, 현재 권한, 최소 스코프 및 변경 정책을 적용한다. Vite 개발에서만 Firebase Auth Emulator와 회원 Worker를 같은 workerd에 올려 D1/R2 잠금을 공유한다. 회원 API와 공개 삭제 웹에는 관리자 쿠키를 사용하지 않는다. 빌드 기본값에서 연결되지 않은 운영자 API는 닫혀 있다. [API](API_DESIGN.md) · [WebAuthn](WEBAUTHN_GUIDE.md)
+
+
+## DEV-15 유지 및 용량 결정
+
+회원·권한·게시물·Outbox의 원자성 때문에 단일 운영 D1 설계를 유지한다. D1/R2 복구는 분리하고, 인증된 최신 제한 저널과 독립 승인 기록을 함께 요구한다. 운영 데이터 분리의 사전 기준은 [D1 용량](D1_CAPACITY_GUIDE.md), 로컬 구성이 보장하는 범위는 [백업 포맷](BACKUP_FORMAT_GUIDE.md)에 있다.

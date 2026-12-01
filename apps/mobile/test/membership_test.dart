@@ -55,6 +55,7 @@ class Fixture implements MembershipGateway {
   bool revoked = false;
   final calls = <String>[];
   Completer<FirebaseTokens>? blocker;
+  Completer<Json>? statusBlocker;
 
   static FirebaseTokens tokens() => FirebaseTokens(
     'provider-fixture',
@@ -101,6 +102,9 @@ class Fixture implements MembershipGateway {
     if (revoked) throw const MembershipFailure('authentication_required', 401);
     if (path == '/v1/sessions' && method == 'POST') {
       return {...context, 'sessionToken': 'app-fixture'};
+    }
+    if (path == '/v1/me/session' && statusBlocker != null) {
+      return statusBlocker!.future;
     }
     if (path == '/v1/me/terms') phase = 'profile_required';
     if (path == '/v1/me' && method == 'PATCH') {
@@ -381,6 +385,31 @@ void main() {
       expect(controller.profile, isNull);
       expect(vault.saved, isNull);
       controller.dispose();
+    },
+  );
+
+  test(
+    'status reads merge and a forced refresh still requests a fresh token',
+    () async {
+      final gateway = Fixture();
+      final account = MembershipController(gateway, Vault());
+      addTearDown(account.dispose);
+      await account.signIn(mailbox, samplePassword);
+      gateway.calls.clear();
+      final barrier = Completer<Json>();
+      gateway.statusBlocker = barrier;
+      final first = account.refreshStatus();
+      final duplicate = account.refreshStatus();
+      final forced = account.refreshStatus(force: true);
+      expect(identical(first, duplicate), isTrue);
+      final sample = gateway.context;
+      await Future<void>.delayed(Duration.zero);
+      expect(gateway.calls, ['GET /v1/me/session']);
+      gateway.statusBlocker = null;
+      barrier.complete(sample);
+      await Future.wait([first, duplicate, forced]);
+      expect(gateway.calls, ['GET /v1/me/session', 'GET /v1/me/session']);
+      expect(gateway.refreshes, 1);
     },
   );
 

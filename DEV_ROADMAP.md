@@ -59,3 +59,8 @@ DEV-13의 앱 알림과 지원은 DEV-14 운영의 개인 공지, 문의·공식
 ## DEV-14 인수인계
 
 React와 독립 관리자 Worker에서 모바일 발행 권한과 운영 관리 권한을 분리한다. DEV-15는 공급자 사용량 대사, 관리자 조회의 D1 행량·R2 상한 장기 추적, 복원 훈련을 맡는다. DEV-16은 민감정보·권한·권리 및 출시 차단을 검토한다. DEV-17은 승인된 HTTPS RP와 실물 패스키·지원 운영 측정·스마트폰을 검증한다. [운영 콘솔](ADMIN_CONSOLE_GUIDE.md)
+
+
+## DEV-15 인수인계
+
+[비용·성능](PERFORMANCE_OPTIMIZATION_GUIDE.md), [재난 복구](DISASTER_RECOVERY_GUIDE.md), [로컬 증거](TEST_REPORT.md)를 DEV-16 보안 확인 입력으로 넘긴다. 공급자 청구·실제 CPU와 iOS/Android 장치 시험은 운영 승인 이후 각각 검증한다.

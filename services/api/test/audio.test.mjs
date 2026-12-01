@@ -1,3 +1,4 @@
+import {schemaVersion} from '../src/platform.ts';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
@@ -45,7 +46,7 @@ async function withAudio(callback) {
     const DB=await runtime.getD1Database('DB'),files=await migrations();
     assert.equal(await migrate(DB,files.slice(0,12)),12);
     const before=await DB.prepare('SELECT checksum FROM schema_migrations ORDER BY version').all();
-    assert.equal(await migrate(DB),19);
+    assert.equal(await migrate(DB),schemaVersion);
     const after=await DB.prepare('SELECT checksum FROM schema_migrations WHERE version<=12 ORDER BY version').all();
     assert.deepEqual(after.results,before.results);
     const env={DB,APP_ENV:'test',PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await runtime.getR2Bucket('QUARANTINE')};

@@ -9,6 +9,14 @@ import { digest } from '../services/api/src/platform.ts';
 
 const backendRoot = fileURLToPath(new URL('../.local/backend/', import.meta.url));
 
+export async function syntheticDatabaseFile(slot) {
+  if(!/^[a-f0-9-]{36}$/.test(slot)) throw new Error('Invalid synthetic test slot');
+  const directory=join(backendRoot,'test-'+slot,'v3','d1','miniflare-D1DatabaseObject');
+  const files=(await readdir(directory)).filter(name=>/^[a-f0-9]{64}\.sqlite$/.test(name));
+  if(files.length!==1) throw new Error('Expected exactly one synthetic D1 SQLite file');
+  return join(directory,files[0]);
+}
+
 export function simulator(environment = 'test', { persist = false,slot = null } = {}) {
   const mode = localEnvironment(environment);
   const names = bindingNames(mode);

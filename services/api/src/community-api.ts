@@ -65,10 +65,7 @@ export async function handleCommunity(request: Request,url: URL,target: Target,e
   if (read) {
     const flag=await env.DB.prepare("SELECT enabled FROM feature_flags WHERE name='maintenance_mode'").first<{enabled:number}>();
     if (flag?.enabled!==0) throw new HttpError(503,'maintenance',60);
-    if (!reads.take(lease,now)) {
-      await admit(env,now,scopes,4,'read',{rowsPerRequest:350});
-      reads.install(lease,now);
-    }
+    await reads.claim(lease,now,()=>admit(env,now,scopes,4,'read',{rowsPerRequest:350}));
   } else {
     await admit(env,now,scopes,1,essential?'essential':'write',{
       rowsPerRequest:90,extraWrites:essential?12:target.kind==='reaction'?12:interactionWrite?25:140,flags:essential?[]:interactionWrite?['comments_enabled']:['posting_enabled'],

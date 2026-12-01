@@ -130,6 +130,8 @@ try {
   assert.equal(updated.status,200);
   assert.equal(updated.result.phase,'active');
   assert.equal(updated.result.profile.birthDay,29);
+  const statusBurst=await Promise.all(Array.from({length:12},phase));
+  assert.ok(statusBurst.every(item=>item.status===200&&item.result.phase==='active'));
   const concurrent=await Promise.all([edit({nickname:'空の日'},2),edit({nickname:'星の日'},2)]);
   assert.deepEqual(concurrent.map(item=>item.status).sort(),[200,409]);
   const sessions=await api('/v1/sessions',auth);

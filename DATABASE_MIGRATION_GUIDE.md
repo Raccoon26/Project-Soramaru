@@ -60,3 +60,8 @@ v15는 기존 배지 카탈로그의 스키마를 유지한 채 상세와 발급
 ## DEV-14 v18~19
 
 `0018_staff_console.sql`과 `0019_editorial_review.sql`은 기존 마이그레이션과 체크섬을 보존한다. v17 회원이 있는 로컬 DB를 v19로 올린 뒤 계정 및 FK 무결성을 확인한다. `npm run db:migrate`와 `npm test`를 실행한다. Windows에서는 같은 영속 D1을 둘 이상의 workerd가 열 때 잠금 오류가 발생할 수 있어 운영 콘솔 Worker를 종료한 뒤 마이그레이션·백업을 실행한다.
+
+
+## DEV-15 v20
+
+`0020_capacity_maintenance.sql`은 보존 인덱스만 추가한다. 빈 DB, v19 업그레이드, 기존 사용량 장부·정책 체크섬을 확인한다. v20에서 새 청크 백업을 사용하고 v19 소형 v1 백업은 기존 검증 후 업그레이드한다. [포맷](BACKUP_FORMAT_GUIDE.md)

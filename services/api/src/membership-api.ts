@@ -40,21 +40,58 @@ interface Lease { expires:number; left:number }
 const blockSize=4;
 export class ReadReservations {
   private readonly leases=new Map<string,Lease>();
+  private readonly pending=new Map<string,Promise<void>>();
 
-  take(key:string,now:number) {
+  private take(key:string,now:number) {
     const lease=this.leases.get(key);
     if (!lease||lease.expires<=now||lease.left===0) return false;
     lease.left--;
     return true;
   }
 
-  install(key:string,now:number) {
-    if (this.leases.size>=512) {
+  private install(key:string,now:number) {
+    if (!this.leases.has(key)&&this.leases.size>=512) {
       const oldest=this.leases.keys().next().value;
       if (oldest!==undefined) this.leases.delete(oldest);
     }
     const expires=Math.min(now+15_000,(Math.floor(now/60_000)+1)*60_000);
     this.leases.set(key,{expires,left:blockSize-1});
+  }
+
+  async claim(key:string,now:number,reserve:()=>Promise<void>):Promise<void> {
+    const windowKey=key+':'+Math.floor(now/60_000);
+    for (;;) {
+      if (this.take(windowKey,now)) return;
+      const pending=this.pending.get(windowKey);
+      if (pending) {
+        // The request that started the reservation can be interrupted.
+        // Keep an independent timer and fall back to D1 without sharing I/O objects.
+        let timeout:ReturnType<typeof setTimeout>|undefined;
+        const waited=new Promise<false>(resolve=>{timeout=setTimeout(()=>resolve(false),150);});
+        let finished:boolean;
+        try {finished=await Promise.race([pending.then(()=>true),waited]);}
+        finally {clearTimeout(timeout);}
+        if (!finished) {
+          if(this.pending.get(windowKey)===pending) this.pending.delete(windowKey);
+          await reserve();
+          return;
+        }
+        continue;
+      }
+      // Each request consumes its own unit. Only the shared counter update
+      // is coordinated, and new allocations still go through D1.
+      if (this.pending.size>=512) {
+        await reserve();
+        return;
+      }
+      const allocation=Promise.resolve().then(reserve);
+      this.pending.set(windowKey,allocation);
+      try {
+        await allocation;
+        this.install(windowKey,now);
+      } finally {if(this.pending.get(windowKey)===allocation) this.pending.delete(windowKey);}
+      return;
+    }
   }
 }
 
@@ -148,10 +185,7 @@ export async function handleMembership(request:Request,target:Target,env:Env,opt
   if (read) {
     const flag=await query(env.DB,"SELECT enabled FROM feature_flags WHERE name='maintenance_mode'").first<{enabled:number}>();
     if (flag?.enabled!==0) throw new HttpError(503,'maintenance',60);
-    if (!reads.take(lease,now)) {
-      await admit(env,now,scopes,blockSize,'read');
-      reads.install(lease,now);
-    }
+    await reads.claim(lease,now,()=>admit(env,now,scopes,blockSize,'read'));
   } else {
     await admit(env,now,scopes,1,request.method==='DELETE'?'essential':'write');
   }

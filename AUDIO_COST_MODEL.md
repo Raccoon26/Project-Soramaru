@@ -89,3 +89,8 @@ R2 Standard는 10GB-month, A 100만, B 1,000만 무료 구간을 사용한다. �
 ## DEV-11 공식 발행
 
 공식 발행의 합성 96/128kbps 실측 비율을 기준으로 기존 음성 가정을 교체한다. MAU·장기 저장·배치 피크 모델은 `node tools/model-publishing.mjs`에서 재현하며, 과금과 앱 내부 예약 상한을 구분한다. [예산](OFFICIAL_STORAGE_BUDGET_GUIDE.md)
+
+
+## DEV-15 합산
+
+Range·HEAD·재연결과 실제 바이트를 [부하 시험](LOAD_TEST_REPORT.md)에서 분리한다. 다운로드 선택률과 장기 음원 분량은 [통합 비용](INTEGRATED_COST_MODEL.md)에 반영하며 미디어 품질이나 회원별 권리 기간을 축소하지 않는다.
