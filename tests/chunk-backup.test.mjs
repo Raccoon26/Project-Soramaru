@@ -9,6 +9,7 @@ import { emptyHead, sealJournal } from '../tools/recovery-journal.mjs';
 import { demoMember, migrate, seed, simulator, syntheticDatabaseFile } from '../tools/local-backend.mjs';
 import { createMediaBackup, restoreMediaBackup } from '../tools/media-backup.mjs';
 import { syntheticJpeg } from '../tools/photo-fixtures.mjs';
+import { seedAudio,syntheticVoice,syntheticTrack } from '../tools/audio-fixtures.mjs';
 import { digest,query } from '../services/api/src/platform.ts';
 
 test('real local D1 chunk backup resumes, verifies and restores behind a current journal',async t=>{
@@ -77,7 +78,9 @@ test('R2 media archive restores only eligible referenced bytes into a separate b
   const runtime=simulator('test',{persist:true,slot});
   const now=Date.now(),first=randomUUID(),second=randomUUID(),orphan=randomUUID();
   const post=randomUUID(),removedPost=randomUUID(),key=randomBytes(32),journalKey=randomBytes(32);
+  const cards=[randomUUID(),randomUUID()];
   const archive=join(scratch,'media');
+  let withdrawnObject,sharedCover;
   try {
     const db=await runtime.getD1Database('DB'),media=await runtime.getR2Bucket('PRIVATE_MEDIA');
     await migrate(db);
@@ -99,6 +102,17 @@ test('R2 media archive restores only eligible referenced bytes into a separate b
       ]);
       await media.put('objects/'+id,bytes,{customMetadata:{sha256},httpMetadata:{contentType:'image/jpeg'}});
     }
+    await seedAudio({APP_ENV:'test',DB:db,PRIVATE_MEDIA:media,QUARANTINE:await runtime.getR2Bucket('QUARANTINE')},now);
+    const authority=await query(db,`SELECT c.publisher_id AS actor,a.identity_id AS identity,a.cover_id AS cover,g.id AS grantId
+      FROM content_items c JOIN audio_catalog a ON a.content_id=c.id JOIN role_grants g ON g.member_id=c.publisher_id WHERE c.id=?`,syntheticVoice).first();
+    sharedCover=authority.cover;
+    withdrawnObject=(await query(db,'SELECT media_id AS media FROM audio_tracks WHERE id=?',syntheticTrack).first()).media;
+    await db.batch([
+      query(db,`INSERT INTO official_publications(id,owner_id,identity_id,kind,body,state,publish_at,version,created_at,updated_at,mutation,authorization_id,authorization_until)
+        VALUES (?,?,?,'voice','{}','released',?,1,?,?,?,?,?)`,syntheticVoice,authority.actor,authority.identity,now,now,now,randomUUID(),authority.grantId,now+60_000),
+      ...cards.map(id=>query(db,`INSERT INTO card_templates(id,owner_id,identity_id,grant_id,kind,title,body,icon,state,media_id,version,personalize,publish_at)
+        VALUES (?,?,?,?,'special','合成カード','合成の文面','star','released',?,1,0,?)`,id,authority.actor,authority.identity,authority.grantId,sharedCover,now)),
+    ]);
   } finally {await runtime.dispose();}
   const source=await syntheticDatabaseFile(slot);
   const stopped=new DatabaseSync(source);
@@ -112,27 +126,49 @@ test('R2 media archive restores only eligible referenced bytes into a separate b
   try {
     snapshot.exec('BEGIN');
     info=await createMediaBackup({directory:archive,database:snapshot,bucket:await mediaRuntime.getR2Bucket('PRIVATE_MEDIA'),key,databaseDigest,at:now});
-    assert.equal(info.objects,2);
+    assert.equal(info.objects,7);
+    const catalog=JSON.parse(await readFile(join(archive,'manifest.json'),'utf8')).manifest.objects;
+    const cover=catalog.find(entry=>entry.row.id===sharedCover).row;
+    assert.deepEqual(cover.parents.filter(parent=>parent.kind==='card').map(parent=>parent.id).sort(),cards.toSorted());
+    assert.ok(catalog.some(entry=>entry.row.id===withdrawnObject));
   } finally {snapshot.close();await mediaRuntime.dispose();}
   const restoredPath=join(scratch,'restored.sqlite');
-  const {journal,head}=sealJournal(journalKey,emptyHead,now,now+2,[{kind:'post',id:removedPost,at:now+1}]);
+  const {journal,head}=sealJournal(journalKey,emptyHead,now,now+3,[
+    {kind:'post',id:removedPost,at:now+1},
+    {kind:'right',subject:'publication',id:syntheticVoice,at:now+2},
+  ]);
   await restoreChunkBackup({archive:databaseArchive,target:restoredPath,key,journalKey,journal,trustedHead:head,
-    approvedDigest:databaseDigest,now:now+2});
+    approvedDigest:databaseDigest,now:now+3});
   const isolated=new DatabaseSync(restoredPath,{readOnly:true}),target=simulator('test');
   try {
     const bucket=await target.getR2Bucket('PRIVATE_MEDIA');
-    const options={directory:archive,database:isolated,bucket,key,databaseDigest,approvedDigest:info.signature,now};
+    const options={directory:archive,database:isolated,bucket,key,databaseDigest,approvedDigest:info.signature,now:now+3};
     const location=join(archive,first+'.bin');
     const encrypted=await readFile(location);
     await writeFile(location,globalThis.Buffer.alloc(encrypted.byteLength));
     await assert.rejects(restoreMediaBackup(options),/checksum/);
     assert.equal(await bucket.head('objects/'+first),null);
     await writeFile(location,encrypted);
-    assert.deepEqual(await restoreMediaBackup(options),{restored:1,excluded:1});
-    assert.deepEqual(await restoreMediaBackup(options),{restored:1,excluded:1});
+    await rm(location);
+    await assert.rejects(restoreMediaBackup(options),{code:'ENOENT'});
+    await writeFile(location,encrypted);
+    const mutator=new DatabaseSync(restoredPath);
+    try {
+      mutator.prepare('UPDATE media_objects SET version=version+1 WHERE id=?').run(first);
+      await assert.rejects(restoreMediaBackup(options),/version or attributes/);
+      mutator.prepare('UPDATE media_objects SET version=version-1 WHERE id=?').run(first);
+    } finally {mutator.close();}
+    assert.deepEqual(await restoreMediaBackup(options),{restored:4,excluded:3});
+    assert.deepEqual(await restoreMediaBackup(options),{restored:4,excluded:3});
     const object=await bucket.get('objects/'+first);
     assert.equal(await digest(await object.arrayBuffer()),await digest(syntheticJpeg(32,24,0)));
     assert.equal(await bucket.head('objects/'+second),null);
     assert.equal(await bucket.head('objects/'+orphan),null);
+    assert.equal(await bucket.head('objects/'+withdrawnObject),null);
+    assert.ok(await bucket.head('objects/'+sharedCover));
+    const restored=await bucket.list({prefix:'objects/',limit:10});
+    assert.equal(restored.objects.length,4);
+    globalThis.console.log('Synthetic R2 media restored',restored.objects.length,
+      restored.objects.reduce((sum,item)=>sum+item.size,0),'bytes');
   } finally {isolated.close();await target.dispose();}
 });
