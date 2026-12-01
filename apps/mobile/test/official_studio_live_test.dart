@@ -140,6 +140,40 @@ void main() {
           ],
         },
       );
+      final stream = await viewer.audioConnection(track);
+      final http = HttpClient();
+      try {
+        final request = await http.getUrl(stream.uri);
+        stream.headers.forEach(request.headers.set);
+        request.headers.set('range', 'bytes=0-511');
+        final response = await request.close();
+        expect(response.statusCode, 206);
+        expect(
+          await response.fold<int>(0, (sum, chunk) => sum + chunk.length),
+          512,
+        );
+      } finally {
+        http.close(force: true);
+      }
+      final playlist = discoveryId();
+      await viewer.community(
+        '/v1/playlists',
+        method: 'POST',
+        body: {'id': playlist, 'title': '合成の再生リスト'},
+      );
+      await viewer.community(
+        '/v1/playlists/$playlist/tracks',
+        method: 'PATCH',
+        headers: {'If-Match': '"1"'},
+        body: {
+          'trackIds': [track],
+        },
+      );
+      Future<List<Json>> listedTracks() async =>
+          ((await viewer!.community('/v1/playlists/$playlist'))['tracks']
+                  as List)
+              .cast<Json>();
+      expect((await listedTracks()).single['id'], track);
       final storage = OfflineStorage(
         drafts.database,
         TestKeys(),
@@ -171,6 +205,11 @@ void main() {
       await received.renew(track: track);
       expect(received.entry(track), isNull);
       expect(await (await storage.file(grants.single)).exists(), isFalse);
+      expect(await listedTracks(), isEmpty);
+      await expectLater(
+        viewer.community('/v1/audio/$track/grant'),
+        throwsA(isA<MembershipFailure>()),
+      );
     } finally {
       downloads?.dispose();
       artist?.dispose();

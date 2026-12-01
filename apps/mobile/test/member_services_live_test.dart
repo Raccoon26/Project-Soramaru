@@ -87,6 +87,18 @@ void main() {
           b.community('/v1/notifications/${notification['id']}'),
           throwsA(isA<MembershipFailure>()),
         );
+        final noticePath = '/v1/notifications/${notification['id']}';
+        final blockPath = '/v1/me/blocks/${b.memberId}';
+        await a.community(blockPath, method: 'PUT');
+        await expectLater(
+          a.community(noticePath),
+          throwsA(isA<MembershipFailure>()),
+        );
+        await a.community(blockPath, method: 'DELETE');
+        expect(
+          (await a.community(noticePath))['targetId'],
+          notification['targetId'],
+        );
         await a.community('/v1/notifications/read-all', method: 'PUT');
         expect((await a.community('/v1/notifications/unread'))['unread'], 0);
         final ticket = await a.community(

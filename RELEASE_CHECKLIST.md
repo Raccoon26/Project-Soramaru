@@ -108,3 +108,10 @@ DEV-00에서 배포 및 스토어 등록을 수행하지 않는다. 아래는 DE
 - [ ] 운영 CPU·청구·실제 저장량을 승인된 읽기 전용 공급자 지표와 맞춰 본다.
 - [ ] 별도 승인된 백업 장소에서 최신 삭제·철회 흐름의 신뢰 지점과 운영 D1/R2 복원·릴리스 책임을 검증한다.
 - [ ] 실제 iOS/Android에서 재생 시작·탐색·다운로드 일관성, 배터리·온도·메모리와 빌드 서명을 확인한다. [복구 목표](DISASTER_RECOVERY_GUIDE.md)
+
+
+## DEV-16 이후 출시 판단
+
+- [ ] [출시 차단 목록](RELEASE_BLOCKERS.md)의 기술·기기·운영 공급자·권리와 정책 조건을 확인한다.
+- [ ] [Mac 인수인계](DEV17_MAC_HANDOVER.md)와 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)의 실제 검증과 iOS/Android 배포용 서명을 확인한다.
+- [ ] [최신 스토어 정책](STORE_COMPLIANCE_GUIDE.md)에 따라 SDK Privacy Report, Google Play Data safety, 실제 HTTPS 삭제 URL, 연령 등급, 심사 접근 계정과 운영 연락처를 승인 후 준비한다.

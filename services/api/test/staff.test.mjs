@@ -132,6 +132,35 @@ test('staff challenges expire, are tied to the principal and are consumed before
   assert.equal((await call(a,'/auth/verify',{body:{...input,challenge:later.challenge}})).status,403);
 }));
 
+test('a held deletion can resume only after independent approval and a privacy-scoped action',()=>withStaff(async({db,clock,staff,target,write})=>{
+  const privacy=await staff(['privacy']),requester=await staff(['recovery']),reviewer=await staff(['recovery']);
+  const operator=await staff(['operations']);
+  const record=uuid(),job=uuid(),now=clock.now;
+  await db.batch([
+    query(db,"UPDATE members SET state='deleting',revoked_before=?,updated_at=? WHERE id=?",now,now,target.id),
+    query(db,"INSERT INTO deletion_requests VALUES (?,?,'scrubbing',?,?)",record,target.id,now,now),
+    query(db,"INSERT INTO deletion_progress(request_id,stage,updated_at) VALUES (?,'review',?)",record,now),
+    query(db,`INSERT INTO scheduled_jobs(id,kind,dedupe_key,payload,required,state,run_at)
+      VALUES (?,'member_deletion',?,?,1,'done',?)`,job,record,JSON.stringify({memberId:target.id}),now),
+  ]);
+  const retry={action:'deletion_retry',target:record};
+  assert.equal((await write(privacy,retry,true)).status,409);
+  assert.equal((await write(requester,retry,true)).status,403);
+  await query(db,"UPDATE scheduled_jobs SET state='dead' WHERE id=?",job).run();
+  assert.equal((await write(operator,{action:'job_retry',target:job},true)).status,409);
+  await query(db,"UPDATE scheduled_jobs SET state='done' WHERE id=?",job).run();
+  const approval=await write(requester,{action:'recovery_request',kind:'privacy_review',target:record},true);
+  assert.equal(approval.status,200);
+  const {id}=await query(db,'SELECT id FROM staff_recovery_cases WHERE subject_id=?',record).first();
+  const review={action:'recovery_review',target:id,state:'approved',version:1};
+  assert.equal((await write(requester,review,true)).status,409);
+  assert.equal((await write(reviewer,review,true)).status,200);
+  assert.equal((await write(privacy,retry,true)).status,200);
+  assert.equal((await query(db,'SELECT stage FROM deletion_progress WHERE request_id=?',record).first()).stage,'media');
+  assert.equal((await query(db,'SELECT state FROM scheduled_jobs WHERE id=?',job).first()).state,'ready');
+  assert.equal((await write(privacy,retry,true)).status,409);
+}));
+
 test('credential recovery needs two independent reviewers, then retires all old browser credentials once',()=>withStaff(async({db,staff,call,write})=>{
   const subject=await staff(['support']),requester=await staff(['recovery']),reviewer=await staff(['recovery']);
   const item=await write(requester,{action:'recovery_request',kind:'credential_recovery',target:subject.id},true);

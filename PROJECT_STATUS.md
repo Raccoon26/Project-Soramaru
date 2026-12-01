@@ -135,3 +135,14 @@ DEV-14 **COMPLETE**는 [PR #16](https://github.com/Raccoon26/Project-Soramaru/pu
 DEV-15는 D1 v20 보존 인덱스, 같은 세션의 동시 예약 최적화, 관리자 표본 집계, 공급자 대사 입력, 회원 상태 중복 요청 병합, 청크 암호화 및 제한 저널 복원을 연결한다. 실제 운영 리소스를 생성한 내역은 없고 추가 서버 운영비는 0엔이다. 로컬 API·저장소 84건, Flutter 237건과 로컬 실연결 5건, Chromium WebAuthn, 클린 ARM64 디버그 및 릴리스 APK를 검증했다. 집계 근거는 [부하 시험](LOAD_TEST_REPORT.md), [복구 시험](DISASTER_RECOVERY_TEST_REPORT.md)에 있다.
 
 최종 CI와 병합 상태는 [DEV-15 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-15-performance-cost-recovery)과 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다. 공급자 CPU·실제 청구·운영 Time Travel·실기기 및 별도 운영의 승인 조건은 [출시 점검](RELEASE_CHECKLIST.md)에 남긴다.
+
+
+## DEV-16 전체 감사와 출시 후보 준비
+
+DEV-15 **COMPLETE**의 기준은 [PR #17](https://github.com/Raccoon26/Project-Soramaru/pull/17), main `7d878e9779ed24bf7dd17e5f8f3b40f908845017` 및 [최종 main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46661360159)다. DEV-16 전용 브랜치는 `dev/dev-16-final-integration-security-audit`다.
+
+125개 요구사항을 [전수 감사](FINAL_REQUIREMENTS_AUDIT.md)에 연결했다. 발행 원장과 파생 가시성, 삭제 식별자 정리, 보류 삭제의 운영 권한, 복원 시 숨김 유지, Android Guava 의존성을 수정했다. D1 v20과 논리 테이블 98개를 유지한다. [오류 보고](BUG_FIX_REPORT.md) · [API 권한](API_AUTHORIZATION_MATRIX.md) · [통합 시험](FINAL_INTEGRATION_TEST_REPORT.md)
+
+Windows에서 Flutter 번들, ARM64 디버그·릴리스 테스트 APK, AAB, APK v2 로컬 서명, API 36 및 16KB 배치를 확인했다. 승인된 운영 구성 없이 릴리스 보호 기능은 닫힌다. iOS는 설정 정적 검사만 수행했다. DEV-17 실기기·운영 공급자·권리 승인과 정식 서명은 출시 조건이다. [Mac 인계](DEV17_MAC_HANDOVER.md) · [기기 검증](DEV17_DEVICE_TEST_MATRIX.md) · [출시 차단](RELEASE_BLOCKERS.md)
+
+Cloudflare/Firebase 운영 리소스, 결제 및 실제 배포는 활성화하지 않았다. 추가 서버 운영비는 0엔이다. DEV-16의 병합 여부와 CI는 [현재 PR 조회](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-16-final-integration-security-audit)에서 확인한다. DEV-17 시작은 별도 지시 후 진행한다.

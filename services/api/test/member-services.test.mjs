@@ -149,3 +149,40 @@ test('FCM v1 keeps invalid payloads distinct from deleted registrations and hono
   assert.equal((await send('synthetic',{id,channel:'rewards'})).state,'invalid');
   assert.deepEqual(await send('synthetic',{id,channel:'rewards'}),{state:'retry',retryAfter:120000});
 });
+
+test('deletion drains historical staff sessions before credentials and removes identity during official rights review',async()=>{
+  await harness(async ({DB,env,member,now,req,identities})=>{
+    const owner=await member(11),requester=await member(12),reviewer=await member(13);
+    const grant=randomId(),credential=randomId(),notice=randomId(),receipt=secret();
+    await DB.batch([
+      query(DB,`INSERT INTO role_grants(id,member_id,role,granted_by,approved_by,starts_at)
+        VALUES (?,?,'administrator',?,?,?)`,grant,owner.id,requester.id,reviewer.id,now),
+      query(DB,'INSERT INTO staff_credentials(id,member_id,credential_id,public_key,created_at) VALUES (?,?,?,?,?)',
+        credential,owner.id,randomId(),'synthetic-public-key',now),
+      ...Array.from({length:31},()=>query(DB,`INSERT INTO staff_sessions
+        (id,token_digest,member_id,grant_id,credential_id,firebase_auth_at,created_at,idle_until,expires_at)
+        VALUES (?,lower(hex(randomblob(32))),?,?,?,?,?,?,?)`,randomId(),owner.id,grant,credential,now-1000,now,now+100,now+1000)),
+      query(DB,`INSERT INTO content_items(id,publisher_id,kind,title,state,visibility,publish_at,created_at,updated_at)
+        VALUES (?,?,'notice','合成保存','hidden','members',?,?,?)`,notice,owner.id,now,now,now),
+    ]);
+    assert.equal((await req(owner,'/v1/me/deletion-requests','POST',{confirm:true,receipt})).status,202);
+    let time=now,attempts=0;
+    const jobs=memberDeletionJobs(env,async uid=>{
+      assert.equal(uid,owner.uid);
+      if(++attempts===1) throw new Error('Synthetic unavailable identity service');
+      identities.delete(owner.token);
+    },()=>time);
+    for(let i=0;i<80;i++) {
+      time+=60_000;
+      if((await query(DB,'SELECT stage FROM deletion_progress').first()).stage==='review') break;
+      await runJobs(DB,jobs,()=>time,1,true);
+    }
+    assert.equal(attempts,2);
+    assert.deepEqual(await query(DB,'SELECT state,auth_uid FROM members WHERE id=?',owner.id).first(),{state:'deleting',auth_uid:null});
+    assert.equal((await query(DB,'SELECT count(*) AS n FROM staff_sessions WHERE member_id=?',owner.id).first()).n,0);
+    assert.equal(await query(DB,'SELECT id FROM staff_credentials WHERE id=?',credential).first(),null);
+    assert.equal((await req(owner,'/v1/me/session')).status,401);
+    assert.equal((await (await req({token:receipt},'/v1/public/deletion-status')).json()).stage,'review');
+    assert.equal((await query(DB,'SELECT state FROM content_items WHERE id=?',notice).first()).state,'hidden');
+  });
+});

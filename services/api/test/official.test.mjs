@@ -127,6 +127,13 @@ test('official local D1/R2 accepts inspected AAC, schedules by JST and withdraws
     assert.equal((await call(artist,radio,'PATCH',{tracks:[{mediaId:secondTrack},{mediaId:firstTrack}]},mutation(2))).status,200);
     assert.deepEqual((await radioView()).tracks.map(track=>track.id),[secondTrack,firstTrack]);
     assert.equal((await call(viewer,'/v1/audio/'+secondTrack+'/stream','HEAD')).status,200);
+    // A restored projection can still have a future grant deadline.
+    // The publication state remains authoritative on every media path.
+    await query(db,"UPDATE official_publications SET state='withdrawn' WHERE id=?",radioId).run();
+    assert.equal((await call(viewer,'/v1/content/radio/'+radioId)).status,404);
+    assert.equal((await call(viewer,'/v1/audio/'+secondTrack+'/stream','HEAD')).status,404);
+    assert.equal((await call(viewer,'/v1/audio/'+secondTrack+'/download')).status,404);
+    await query(db,"UPDATE official_publications SET state='released' WHERE id=?",radioId).run();
 
     now+=120000;
     const jpeg=syntheticJpeg(240,160,67);

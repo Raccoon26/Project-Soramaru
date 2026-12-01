@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bootstrap/community/discovery.dart' show discoveryId;
 import 'package:bootstrap/membership/controller.dart';
@@ -9,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 
+import 'member_services_live_test.dart' show invokeCron;
 import 'official_studio_live_test.dart' show enroll;
 
 void main() {
@@ -126,20 +128,86 @@ void main() {
         method: 'PUT',
         body: {'badgeId': badge['id']},
       );
+      Future<String> uploadPhoto(Uint8List pixels, {String? parent}) async {
+        final photo = await write(member, '/v1/uploads', 'POST', {
+          'purpose': parent == null ? 'post' : 'thumbnail',
+          'mime': 'image/jpeg',
+          'bytes': pixels.length,
+          'sha256': sha256.convert(pixels).toString(),
+          'variantOf': ?parent,
+        });
+        final id = photo['id'] as String;
+        final path = '/v1/uploads/$id';
+        await member.photoBytes('$path/body', upload: pixels);
+        final result = await member.community('$path/complete', method: 'POST');
+        expect(result['state'], 'approved');
+        return id;
+      }
+
+      final photo = await uploadPhoto(bytes);
+      await uploadPhoto(
+        image.encodeJpg(image.Image(width: 32, height: 32)),
+        parent: photo,
+      );
       final post = await write(member, '/v1/posts', 'POST', {
         'body': '合成のバッジと投稿',
         'tags': <String>[],
+        'attachments': [photo],
       });
       final selected = await stranger.community('/v1/posts/${post['id']}');
       expect((selected['badge'] as Json)['id'], badge['id']);
+      final postId = post['id'];
+      final photoAsset =
+          '/v1/media/$photo?parent=post&parent_id=$postId&variant=full';
+      expect(await stranger.photoBytes(photoAsset), bytes);
       final comments = '/v1/posts/${post['id']}/comments';
       await write(member, comments, 'POST', {'body': '合成のコメント'});
       final replies = (await stranger.community(comments))['items'] as List;
       expect((replies.single['badge'] as Json)['id'], badge['id']);
+      await write(stranger, comments, 'POST', {'body': '合成の確認です。'});
+      expect(
+        (await stranger.community(
+          '/v1/reactions/post/$postId',
+          method: 'PUT',
+        ))['liked'],
+        isTrue,
+      );
+      final notifications = <String>{};
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await invokeCron('*/2 * * * *');
+        final inbox = await member.community('/v1/notifications');
+        notifications.addAll(
+          (inbox['items'] as List)
+              .whereType<Json>()
+              .where((entry) => entry['postId'] == postId)
+              .map((entry) => entry['kind'] as String),
+        );
+        if (notifications.containsAll(['comment.created', 'reaction.added'])) {
+          break;
+        }
+      }
+      expect(notifications, containsAll(['comment.created', 'reaction.added']));
+      final search = await stranger.community(
+        Uri(
+          path: '/v1/search',
+          queryParameters: {'q': 'バッジと投稿', 'kind': 'post'},
+        ).toString(),
+      );
+      expect(
+        (search['items'] as List).whereType<Json>().map((item) => item['id']),
+        contains(postId),
+      );
+      expect(
+        (await stranger.community(
+          '/v1/favorites/post/$postId',
+          method: 'PUT',
+        ))['saved'],
+        isTrue,
+      );
       final cards =
           (await member.community('/v1/me/message-cards'))['items'] as List;
       final welcome = cards.whereType<Json>().singleWhere(
-        (row) => row['kind'] == 'welcome',
+        (row) => row['kind'] == 'welcome' && row['mediaId'] == media,
       );
       final path = '/v1/me/message-cards/${welcome['id']}';
       final asset =
