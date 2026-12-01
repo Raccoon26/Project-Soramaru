@@ -87,6 +87,15 @@ jobs:
           echo "4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678  $archive" | sha256sum --check
           tar -xJf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Use a fresh SQLite release asset redirect
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          pattern='https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME'
+          {
+            printf '\nhooks:\n  user_defines:\n    sqlite3:\n'
+            printf '      url_pattern: "%s?ci=%s-%s"\n' "$pattern" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          } >> pubspec.yaml
       - name: Analyze and test
         working-directory: apps/mobile
         env:

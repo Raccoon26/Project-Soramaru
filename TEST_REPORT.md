@@ -307,3 +307,4 @@ DEV-12 클린 디버그 APK는 109,644,216바이트, DEV-13 증분 빌드는 165
 - API 및 저장소는 84/84, 정규 Flutter는 237/237과 실연결 옵트인 5건을 별도 실행했다. Windows에서 최초 병렬 실행 중 Worker 대기 한 번이 30초를 넘었으며 같은 환경의 별도 실행과 전체 2프로세스 시험은 통과했다. Flutter의 기본 FFmpeg 경로가 없는 상황은 프로젝트 E:의 FFmpeg를 지정하여 실연결 전건을 재실행했다.
 - TypeScript·ESLint·API/관리자 빌드, Flutter 포맷·분석·Golden·클린 번들/APK, Android v2 서명과 릴리스 인증 제어, Firebase 샌드박스, Chromium 가상 패스키, 동일 조건 부하와 복구를 확인했다.
 - 원본 54개 SHA-256 일치, 125개 추적 ID, npm 0건, Pub 잠금 118개 OSV 0건이다. 개발 전용 Firebase CLI의 Critical은 수정했고 기존 중간 14건은 남았다. [공급망 검토](FIREBASE_EMULATOR_GUIDE.md)
+- GitHub Linux Flutter 시험의 SQLite 자산 다운로드가 상류 릴리스 리다이렉트의 만료된 서명(HTTP 618)으로 중단됐다. CI 실행마다 동일 공식 릴리스 URL에 고유 쿼리를 붙여 새 리다이렉트를 요청한다. 고정 버전과 락파일, SQLite 빌드 훅의 SHA-256 검증은 유지한다. [SQLite 빌드 훅](https://pub.dev/documentation/sqlite3/latest/topics/hook-topic.html)
