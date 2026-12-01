@@ -5,6 +5,11 @@ import { recoveryStatements } from './local-backup.mjs';
 const sha = /^[a-f0-9]{64}$/;
 export const emptyHead = Object.freeze({ sequence:0, hash:'0'.repeat(64) });
 const maxEntries = 100_000;
+const hiddenContent = {
+  post_hidden: 'posts',
+  comment_hidden: 'comments',
+  content_hidden: 'content_items',
+};
 
 function mac(key, value) {
   if (!(key instanceof Uint8Array) || key.byteLength!==32) throw new Error('Invalid recovery journal key');
@@ -26,7 +31,8 @@ function validateEntry(entry, after, through) {
   const kinds=['account','post','comment','content','session','staff_session','credential','role','operator_role','media','suspension','right'];
   const isRight=kind==='right';
   const validSubject=isRight && ['publication','badge','card','stamp','link'].includes(subject);
-  if (!kinds.includes(kind) || (isRight ? !validSubject : subject!==undefined)) throw new Error('Invalid journal event kind');
+  if (!(kinds.includes(kind) || Object.hasOwn(hiddenContent,kind)) ||
+    (isRight ? !validSubject : subject!==undefined)) throw new Error('Invalid journal event kind');
   const idValid=subject==='link'?/^https:\/\/[a-z0-9.-]+\.invalid\/[a-zA-Z0-9/_-]*$/.test(id):
     subject==='stamp'?/^[a-z][a-z0-9_-]{0,39}$/.test(id):isId(id);
   if (typeof id!=='string'||!idValid) throw new Error('Invalid journal subject');
@@ -85,6 +91,7 @@ const eventSources=[
   ['post','posts','id','updated_at',"state='deleted'"],
   ['comment','comments','id','updated_at',"state='deleted'"],
   ['content','content_items','id','updated_at',"state='deleted'"],
+  ...Object.entries(hiddenContent).map(([kind,table])=>[kind,table,'id','updated_at',"state='hidden'"]),
   ['session','member_sessions','id','revoked_at'],
   ['staff_session','staff_sessions','id','revoked_at'],
   ['credential','staff_credentials','id','revoked_at'],
@@ -112,7 +119,10 @@ export function applyRecovery(db, entries, through) {
   const adapter={prepare:sql=>({bind:(...args)=>({sql,args})})};
   for (const entry of entries) {
     const {kind,id,at}=entry;
-    if (Object.hasOwn(changes,kind)) {
+    if (Object.hasOwn(hiddenContent,kind)) {
+      db.prepare('UPDATE '+hiddenContent[kind]+
+        " SET state='hidden',updated_at=max(updated_at,?),version=version+1 WHERE id=? AND state='approved'").run(at,id);
+    } else if (Object.hasOwn(changes,kind)) {
       db.prepare(changes[kind]).run({'1':at,'2':id});
     } else {
       const record=kind==='account'?{...entry,memberId:id}:entry;

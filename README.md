@@ -130,3 +130,8 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-15 비용과 복구 도구
 
 `node tools/model-integrated.mjs`로 합성 비용 수요와 최대 120개월의 저장량을 계산한다. `node tools/performance-load.mjs`는 합성 워크로드만 실행한다. `node tools/recovery-drill.mjs 100000`은 E: 프로젝트 `.local`에서 암호화 청크·격리 복원·해시 비교를 실행한다. [부하 시험](LOAD_TEST_REPORT.md) · [복원 포맷](BACKUP_FORMAT_GUIDE.md) · [운영자 복구](DISASTER_RECOVERY_GUIDE.md)
+
+
+## DEV-16 최종 감사
+
+[125개 요구사항](FINAL_REQUIREMENTS_AUDIT.md), [통합 시험](FINAL_INTEGRATION_TEST_REPORT.md), [보안 감사](SECURITY_AUDIT_REPORT.md), [개인정보 감사](FINAL_PRIVACY_AUDIT.md), [API 권한](API_AUTHORIZATION_MATRIX.md), [오류와 수정](BUG_FIX_REPORT.md), [출시 차단](RELEASE_BLOCKERS.md)을 참고한다. Mac과 실제 기기 검증을 위한 [Mac 인수인계](DEV17_MAC_HANDOVER.md) 및 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)가 있다.

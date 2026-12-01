@@ -108,10 +108,14 @@ export function memberDeletionJobs(env:Env,removeIdentity?:DeleteIdentity,clock=
     if(request.stage==='database') {
       const statements=cleanup.slice(request.cursor,request.cursor+5);
       if(statements.length) {
-        // The scrub batch is atomic. A stale lease cannot advance a newer progress row.
-        const result=await db.batch(statements.map(sql=>query(db,sql,member,...(sql.includes('?2')?[now]:[]))));
-        const partial=result.findIndex(step=>step.meta.changes>=size);
-        const next=request.cursor+(partial<0?statements.length:partial);
+        // Drain dependent rows before touching the rows they reference.
+        // These writes are idempotent if a lease expires before progress commits.
+        let next=request.cursor;
+        for(const sql of statements) {
+          const result=await query(db,sql,member,...(sql.includes('?2')?[now]:[])).run();
+          if(result.meta.changes>=size) break;
+          next++;
+        }
         await db.batch([advance('database',next),
           query(db,`UPDATE deletion_requests SET state='scrubbing',updated_at=? WHERE id=? AND state<>'completed'`,now,request.id),
           enqueue(db,'member_deletion','deletion:next:'+jobId,{memberId:member},now,{required:true,maxAttempts:10})]);
@@ -123,7 +127,22 @@ export function memberDeletionJobs(env:Env,removeIdentity?:DeleteIdentity,clock=
     }
     if(request.stage==='media') {
       const pending=await new MediaStore(env,clock).eraseMemberMedia(member);
-      if(pending==='review') { await advance('review',0).run();return; }
+      if(pending==='review') {
+        // Retaining disconnected official material for review must not retain
+        // the member's login or link their Firebase identifier to the record.
+        if(request.uid) {
+          if(!removeIdentity) throw new Error('Identity deletion unavailable');
+          await removeIdentity(request.uid);
+        }
+        await db.batch([
+          query(db,`UPDATE members SET auth_uid=NULL,updated_at=max(updated_at,?2),version=version+1
+            WHERE id=?1 AND auth_uid IS NOT NULL AND state='deleting' AND EXISTS(
+              SELECT 1 FROM deletion_progress WHERE request_id=?3 AND stage='media' AND cursor=?4)`,
+          member,now,request.id,request.cursor),
+          advance('review',0),
+        ]);
+        return;
+      }
       await db.batch([advance(pending?'media':'identity',0),
         enqueue(db,'member_deletion','deletion:next:'+jobId,{memberId:member},now,{required:true,maxAttempts:10})]);
       return;

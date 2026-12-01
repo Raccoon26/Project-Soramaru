@@ -160,6 +160,29 @@ try {
   assert.equal((await asCurrentStaff({action:'report_update',target:item.id,version:item.version,state:'reviewing',priority:'normal',assign:true})).status,200);
   assert.equal((await asCurrentStaff({action:'content_visibility',kind:'post',target:postId,version:1,state:'hidden'})).status,200);
   assert.equal((await call('/v1/posts/'+postId,{headers:observer})).status,404);
+  const ticket=await memberWrite('/v1/help/tickets',observer,{
+    category:'community',title:'合成の相談',body:'ローカルで確認する問い合わせです。',
+  });
+  assert.equal(ticket.status,201,ticket.value.error?.code);
+  const ticketList=await call('/v1/staff/support/tickets');
+  const submitted=ticketList.value.items.find(record=>record.id===ticket.value.id);
+  assert.ok(submitted);
+  assert.equal((await asCurrentStaff({action:'ticket_reply',target:submitted.id,version:submitted.version,
+    message:'合成の返信です。'})).status,200);
+  const notice=await asCurrentStaff({action:'notice_create',audience:'member',target:people[4].member,
+    title:'合成の個別連絡',message:'ローカルで確認するご案内です。'},true);
+  assert.equal(notice.status,200,notice.value.error?.code);
+  const noticePath='/v1/notifications/personal/'+notice.value.id;
+  assert.equal((await call(noticePath,{headers:observer})).status,200);
+  assert.equal((await call(noticePath,{headers:writer})).status,404);
+  const members=await call('/v1/staff/moderation/members');
+  const author=members.value.items.find(record=>record.id===people[3].member);
+  assert.ok(author);
+  assert.equal((await asCurrentStaff({action:'member_suspend',target:author.id,version:author.version,report:item.id},true)).status,200);
+  assert.ok([401,403].includes((await call('/v1/me/session',{headers:writer})).status));
+  const moderationAudit=await call('/v1/staff/operations/audit?action=member_suspend');
+  assert.ok(moderationAudit.value.items.some(record=>record.target===author.id));
+  assert.equal((await asCurrentStaff({action:'member_restore',target:author.id,version:author.version+1},true)).status,200);
   const approval=await asCurrentStaff({action:'role_request',target:people[4].member,role:'artist',scopes:[],
     identityLabel:'合成 公式発行者',until:Date.now()+3_600_000},true);
   assert.equal(approval.status,200,approval.value.error?.code);
@@ -190,7 +213,7 @@ try {
   const member=await call('/v1/staff/auth/token',input);
   assert.equal(member.status,200);
   assert.equal((await call('/v1/staff/auth/begin',{...input,headers:{...input.headers,Authorization:'Bearer '+member.value.token},body:'{"kind":"login"}'})).status,403);
-  globalThis.console.log('Chromium: React, Firebase Emulator, D1, two virtual passkey enrollments, CSRF, step-up, role review/accept/revoke, member post/comment/report/hide, audit, denial, logout and responsive captures passed.');
+  globalThis.console.log('Chromium: React, local Firebase and D1, two virtual passkeys, CSRF, step-up, role review/accept/revoke, report/hide, support reply, private notice, suspension/restore, audit and logout passed.');
 } finally {
   for(const ws of connections) ws.close();
   launch.kill();

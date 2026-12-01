@@ -43,6 +43,9 @@ documents.push('ADMIN_CONSOLE_GUIDE.md','ADMIN_AUTHENTICATION_GUIDE.md','WEBAUTH
 documents.push('INTEGRATED_COST_MODEL.md','PERFORMANCE_OPTIMIZATION_GUIDE.md','D1_CAPACITY_GUIDE.md',
   'LONG_TERM_STORAGE_GUIDE.md','LOAD_TEST_REPORT.md','BACKUP_FORMAT_GUIDE.md','DISASTER_RECOVERY_GUIDE.md',
   'DISASTER_RECOVERY_TEST_REPORT.md','MOBILE_PERFORMANCE_REPORT.md');
+documents.push('FINAL_REQUIREMENTS_AUDIT.md','FINAL_INTEGRATION_TEST_REPORT.md','SECURITY_AUDIT_REPORT.md',
+  'API_AUTHORIZATION_MATRIX.md','FINAL_PRIVACY_AUDIT.md','BUG_FIX_REPORT.md','RELEASE_BLOCKERS.md',
+  'DEV17_MAC_HANDOVER.md','DEV17_DEVICE_TEST_MATRIX.md');
 const rows = (filename, pattern) =>
   read(filename).split(/\r?\n/).filter((line) => pattern.test(line))
     .map((line) => line.split('|').slice(1, -1).map((value) => value.trim()));
@@ -53,6 +56,11 @@ const masterIds = master.map(([id]) => id);
 assert.ok(masterIds.length >= 100, 'Requirements list is unexpectedly short');
 assert.equal(new Set(masterIds).size, masterIds.length, 'Duplicate master requirement ID');
 assert.deepEqual(matrix.map(([id]) => id), masterIds, 'Master and matrix IDs differ');
+const audit = rows('FINAL_REQUIREMENTS_AUDIT.md', /^\| [A-Z]+-\d+ \|/);
+assert.deepEqual(audit.map(([id]) => id), masterIds, 'Final audit and master IDs differ');
+for (const [id, , , evidence, transition, implementation, validation, findings] of audit) {
+  assert.ok(evidence && transition && implementation && validation && findings, 'Missing final audit evidence for ' + id);
+}
 
 const screenIds = new Set(rows('SCREEN_INVENTORY.md', /^\| [A-Z]\d\d \|/).map(([id]) => id));
 const rightIds = new Set(rows('RIGHTS_STATUS.md', /^\| R\d\d \|/).map(([id]) => id));

@@ -309,3 +309,11 @@ DEV-12 클린 디버그 APK는 109,644,216바이트, DEV-13 증분 빌드는 165
 - 원본 54개 SHA-256 일치, 125개 추적 ID, npm 0건, Pub 잠금 118개 OSV 0건이다. 개발 전용 Firebase CLI의 Critical은 수정했고 기존 중간 14건은 남았다. [공급망 검토](FIREBASE_EMULATOR_GUIDE.md)
 - GitHub Linux Flutter 시험의 SQLite 자산 다운로드가 상류 릴리스 리다이렉트의 만료된 서명(HTTP 618)으로 중단됐다. CI 실행마다 동일 공식 릴리스 URL에 고유 쿼리를 붙여 새 리다이렉트를 요청한다. 고정 버전과 락파일, SQLite 빌드 훅의 SHA-256 검증은 유지한다. [SQLite 빌드 훅](https://pub.dev/documentation/sqlite3/latest/topics/hook-topic.html)
 - 일부 Linux CI에서 Chromium이 DevTools 포트를 열기 전에 첫 시작 확인이 만료됐다. CI 브라우저에서 공유 메모리와 데스크톱 암호 저장소 의존을 줄이고, 로컬 DevTools 이벤트와 포트 파일 양쪽에서 준비 상태를 확인한다. 테스트 샌드박스와 WebAuthn 등록·서명 검증은 유지한다.
+
+
+## DEV-16 확인 기록
+
+- API 및 저장소 86건, Flutter 237건과 실연결 5건, Firebase Emulator와 Chromium 가상 패스키 통합을 실행했다. `npm run lint`, 로컬 D1 v20, workerd 스모크 및 API·관리자 빌드가 통과했다. [종합 통합 시험](FINAL_INTEGRATION_TEST_REPORT.md)
+- 합성 100/500/1,000/5,000 부하 및 320,000행 대형 복구를 실행했다. 독립 R2 복원에서 적격 객체 4개와 제외 대상 3개를 확인했다. 공개 이력 검사와 원본 54개 해시 재검증을 수행했다.
+- Android 로컬 디버그 APK, 릴리스 APK와 AAB에서 APK v2 테스트 서명, 목표 API 36 및 16KB 정렬을 확인했다. iOS는 plist 및 Xcode 소스 설정을 Windows에서 검토했다. 기기 설치·배터리·발열·오디오 세션의 실측은 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)에 남긴다.
+- npm 프로젝트와 운영 의존성, 잠금 Pub 118개에서 알려진 항목 0건이었다. Android Maven 배포 런타임 117개에서 중간 1건을 발견하고 Guava 33.7.2-android로 해결했으며 재조회는 0건이었다. Firebase CLI는 개발·CI 전용 중간 14건을 별도 기록한다. [보안 감사](SECURITY_AUDIT_REPORT.md)

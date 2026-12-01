@@ -19,7 +19,8 @@ export function officialVisibility(content:string,now:string) {
 }
 
 export function officialDue(content:string,published:string,now:string) {
-  return `${now} BETWEEN ${published} AND coalesce((SELECT authorization_until-1
+  return `${now} BETWEEN ${published} AND coalesce((SELECT CASE
+    WHEN state='released' THEN authorization_until-1 ELSE -1 END
     FROM official_publications WHERE id=${content}),9007199254740991)`;
 }
 

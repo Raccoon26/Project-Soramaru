@@ -135,3 +135,8 @@ POST는 정확한 Origin과 `X-Staff-Request: 1`을 요구한다. 요청마다 �
 ## DEV-15 집계 확장
 
 보호 댓글 및 게시물 응답은 수량이 5,000을 초과하면 기존 정수 필드를 5,000으로 보내고 해당 `commentCountCapped` 또는 `likesCapped`를 추가한다. 목록 커서 동작은 유지한다. `/v1/staff/operations/status`는 `workloadAt`의 표본 시각 및 `provider.project`의 가용 지표를 줄 수 있다. 조회 시 인증/역할 검사를 계속 적용한다. [성능](PERFORMANCE_OPTIMIZATION_GUIDE.md)
+
+
+## DEV-16 권한과 구현 경계
+
+현재 회원·발행·운영 메서드와 경로는 [API 권한표](API_AUTHORIZATION_MATRIX.md)를 따른다. 회원용 사진과 음성은 인증 Worker 중계로 전달한다. 직접 R2 서명은 사용자가 운영 요금과 접근 철회 한계를 승인한 뒤에 별도로 검증한다. 발행 원장의 released 상태와 권리 시각은 남아 있는 카탈로그·저장소 파생 상태보다 우선한다.

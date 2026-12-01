@@ -50,4 +50,9 @@ flutter {
 
 dependencies {
     implementation("androidx.media3:media3-transformer:1.4.1")
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Media3 pulls in a version affected by GHSA-xxph-c9ww-hj94")
+        }
+    }
 }

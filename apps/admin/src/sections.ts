@@ -44,7 +44,7 @@ export const sections:Section[]=[
     a('notice_change','お知らせを変更・取り下げ',[noticeAudience,target,version,title,note,
       {name:'withdraw',label:'取り下げる',type:'check'}],true)]}),
   section('deletion','アカウント削除','privacy','/privacy/deletion',['id','state','stage','updatedAt'],{
-    actions:[a('deletion_retry','失敗した削除処理を再試行',[target],true)]}),
+    actions:[a('deletion_retry','削除処理を再試行・審査後に再開',[target],true)]}),
   section('official','公式コンテンツ','official','/official/publications',['kind','title','state','createdAt','publishAt','authorizedUntil','version'],{detail:true}),
   section('badges','バッジ','official','/official/badges',['label','state','rule','threshold','createdAt','version','stopped'],{actions:[rewardPause('badge')]}),
   section('cards','メッセージカード','official','/official/cards',['title','kind','state','createdAt','version','stopped'],{actions:[rewardPause('card')]}),

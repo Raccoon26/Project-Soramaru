@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createChunkBackup, restoreChunkBackup, verifyChunkBackup } from '../tools/chunk-backup.mjs';
-import { emptyHead, sealJournal } from '../tools/recovery-journal.mjs';
+import { collectRecoveryEvents, emptyHead, sealJournal } from '../tools/recovery-journal.mjs';
 import { demoMember, migrate, seed, simulator, syntheticDatabaseFile } from '../tools/local-backend.mjs';
 import { createMediaBackup, restoreMediaBackup } from '../tools/media-backup.mjs';
 import { syntheticJpeg } from '../tools/photo-fixtures.mjs';
@@ -18,13 +18,15 @@ test('real local D1 chunk backup resumes, verifies and restores behind a current
   const slotDir=join('.local','backend','test-'+slot);
   t.after(async()=>{await rm(scratch,{recursive:true,force:true});await rm(slotDir,{recursive:true,force:true});});
   const runtime=simulator('test',{persist:true,slot});
-  const post=randomUUID(),at=Date.now();
+  const post=randomUUID(),hidden=randomUUID(),at=Date.now();
   try {
     const db=await runtime.getD1Database('DB');
     await migrate(db);
     await seed(db);
-    await db.prepare("INSERT INTO posts(id,author_id,body,state,publish_at,created_at,updated_at) VALUES (?,?,'合成','approved',?,?,?)")
-      .bind(post,demoMember,at,at,at).run();
+    for (const id of [post,hidden]) {
+      await db.prepare("INSERT INTO posts(id,author_id,body,state,publish_at,created_at,updated_at) VALUES (?,?,'合成','approved',?,?,?)")
+        .bind(id,demoMember,at,at,at).run();
+    }
     await db.prepare("WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<1250) "+
       "INSERT INTO rate_limits SELECT 'synthetic:'||n,1,1 FROM nums").run();
   } finally {await runtime.dispose();}
@@ -44,8 +46,16 @@ test('real local D1 chunk backup resumes, verifies and restores behind a current
   assert.equal(full.counts.rate_limits,1250);
   const verified=await verifyChunkBackup(archive,key);
   await assert.rejects(verifyChunkBackup(archive,randomBytes(32)),/authentication/);
+  let moderation;
+  const live=new DatabaseSync(source);
+  try {
+    live.prepare("UPDATE posts SET state='hidden',updated_at=? WHERE id=?").run(at+2,hidden);
+    moderation=collectRecoveryEvents(live,at,at+5);
+  } finally {live.close();}
+  assert.deepEqual(moderation,[{kind:'post_hidden',id:hidden,at:at+2}]);
   const {journal,head}=sealJournal(journalKey,emptyHead,at,at+5,[
     {kind:'post',id:post,at:at+1},
+    ...moderation,
     {kind:'account',id:demoMember,at:at+3},
   ]);
   const recovery={archive,target,key,journalKey,journal,trustedHead:head,approvedDigest:verified.signature,now:at+5};
@@ -60,11 +70,12 @@ test('real local D1 chunk backup resumes, verifies and restores behind a current
   await writeFile(chunk,globalThis.Buffer.alloc(saved.length));
   await assert.rejects(restoreChunkBackup(recovery),/checksum/);
   await writeFile(chunk,saved);
-  assert.equal((await restoreChunkBackup(recovery)).events,2);
+  assert.equal((await restoreChunkBackup(recovery)).events,3);
   const isolated=new DatabaseSync(target,{readOnly:true});
   try {
     assert.equal(isolated.prepare('SELECT count(*) AS n FROM rate_limits').get().n,1250);
     assert.equal(isolated.prepare('SELECT state FROM posts WHERE id=?').get(post).state,'deleted');
+    assert.equal(isolated.prepare('SELECT state FROM posts WHERE id=?').get(hidden).state,'hidden');
     assert.equal(isolated.prepare('SELECT state FROM members WHERE id=?').get(demoMember).state,'deleting');
   } finally {isolated.close();}
   await assert.rejects(restoreChunkBackup(recovery),{code:'EEXIST'});

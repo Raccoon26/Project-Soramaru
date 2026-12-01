@@ -8,7 +8,7 @@ import {checkScope,choice,identifier,integer,invalid,missing,reasons,text,type W
 
 const day=86_400_000;
 const handledReport=['new','reviewing','resolved','dismissed','needs_information','reopened'] as const;
-const safeJobs=['deliver_outbox','push_fanout','publish_notice','reward_campaign','reward_calendar','member_deletion',
+const safeJobs=['deliver_outbox','push_fanout','publish_notice','reward_campaign','reward_calendar',
   'expire_uploads','reconcile_media','maintain_discovery'] as const;
 const caps={total:8_000_000_000,owner:52_428_800,official:3_000_000_000};
 const highRisk=new Set(['flag','limit','member_suspend','member_restore','content_delete','credential_revoke','notice_create',
@@ -178,9 +178,17 @@ export async function actions(db:Database,staff:StaffSession,action:string,input
       const id=target();
       const row=await query(db,`SELECT member_id FROM deletion_requests WHERE id=? AND state<>'completed'`,id).first<{member_id:string}>();
       if(!row) throw missing();
+      const reviewed=`EXISTS(SELECT 1 FROM deletion_progress p JOIN staff_recovery_cases c ON c.subject_id=p.request_id
+        JOIN deletion_requests d ON d.id=p.request_id
+        WHERE p.request_id=?3 AND d.member_id=?2 AND p.stage='review'
+          AND c.kind='privacy_review' AND c.state='approved')`;
       return {...fields(id,'privacy'),primary:query(db,`UPDATE scheduled_jobs SET state='ready',attempts=0,run_at=?1,last_error=NULL
-        WHERE id=(SELECT id FROM scheduled_jobs WHERE kind='member_deletion' AND state='dead'
-          AND json_extract(payload,'$.memberId')=?2 ORDER BY run_at DESC,id LIMIT 1)`,now,row.member_id)};
+        WHERE id=(SELECT id FROM scheduled_jobs WHERE kind='member_deletion' AND (state='dead' OR state='done' AND ${reviewed})
+          AND json_extract(payload,'$.memberId')=?2 ORDER BY run_at DESC,id LIMIT 1)
+        AND NOT EXISTS(SELECT 1 FROM scheduled_jobs WHERE kind='member_deletion' AND state IN ('ready','leased')
+          AND json_extract(payload,'$.memberId')=?2)`,now,row.member_id,id),
+      also:[query(db,`UPDATE deletion_progress SET stage='media',cursor=0,updated_at=?1
+        WHERE request_id=?3 AND ${reviewed}`,now,row.member_id,id)]};
     }
     case 'credential_revoke':return null;
   }
