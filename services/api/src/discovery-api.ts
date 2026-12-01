@@ -58,10 +58,7 @@ export async function handleDiscovery(request:Request,url:URL,target:Target,env:
   if(read&&!expensive) {
     const maintenance=await env.DB.prepare("SELECT enabled FROM feature_flags WHERE name='maintenance_mode'").first<{enabled:number}>();
     if(maintenance?.enabled!==0) throw new HttpError(503,'maintenance',60);
-    if(!reads.take(lease,now)) {
-      await admit(env,now,scopes,4,'read',{rowsPerRequest:550});
-      reads.install(lease,now);
-    }
+    await reads.claim(lease,now,()=>admit(env,now,scopes,4,'read',{rowsPerRequest:550}));
   } else await admit(env,now,scopes,1,essential?'essential':read?'read':'write',
     {rowsPerRequest:target.kind==='memberFolders'?32_000:expensive?2_500:1_000,...(expensive?{priority:'bulk' as const}:{}),extraWrites:read?0:target.kind==='folder'?120:30,
       flags:expensive?['search_enabled']:[]});

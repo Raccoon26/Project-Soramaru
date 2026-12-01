@@ -109,3 +109,8 @@
 | `staff_service_notices` | issuer_id → members.id | 서비스·발행 범위에 따라 유지 | 전문은 공지 전용 범위 |
 | `staff_limits` | 직접 FK 없음 | 서비스 공용 | 사용자 데이터 미포함 |
 | staff_editorial_reviews | opened_by/reviewed_by → members.id | 최소 기록 제한 | 합성 링크와 수정 이력의 내부 ID·상태 |
+
+
+## DEV-15 재차단
+
+복원 시 계정 삭제, 세션·직원 자격·발행 역할 철회, 정지, 콘텐츠 및 미디어 삭제를 최신 저널로 적용한다. 접수 식별키 만료 정리와 삭제 작업 상태, 재차단 근거는 서로 구분한다. [재난 복구](DISASTER_RECOVERY_GUIDE.md)

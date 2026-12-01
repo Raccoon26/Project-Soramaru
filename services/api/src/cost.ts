@@ -174,18 +174,22 @@ export class Budget {
     return ratio >= this.config.warning ? 'warning' : 'normal';
   }
 
-  async compareSnapshot(provider: Usage, capturedAt: number, now: number) {
+  async compareSnapshot(provider: Usage, capturedAt: number, now: number, project?:Usage) {
     validated(provider);
+    if(project) {
+      validated(project);
+      if(metrics.some(metric=>(project[metric]??0)>(provider[metric]??0))) throw new Error('Project usage exceeds account sample');
+    }
     if (!Number.isSafeInteger(capturedAt) || capturedAt <= 0 || capturedAt > now ||
         directMetrics.some(metric => provider[metric] === undefined)) {
       throw new Error('Incomplete or invalid provider snapshot');
     }
-    // Reconciliation stamps a checkpoint of locally charged work. Old readings may
-    // gate service conservatively but must never enable direct media.
+    // A delayed provider sample does not identify the local charges already
+    // included in it. Keep the current period's local work as a conservative bound.
     return query(this.db, `UPDATE usage_windows
-      SET snapshot_at=?, snapshot=json_object('provider',json(?),'checkpoint',json(counters))
+      SET snapshot_at=?, snapshot=json_object('provider',json(?),'checkpoint',json('{}'),'project',json(?))
       WHERE name='service' AND snapshot_at < ? AND day <= ? AND month <= ?`,
-    capturedAt, JSON.stringify(provider), capturedAt, utcWindows(capturedAt).day, utcWindows(capturedAt).month).run();
+    capturedAt, JSON.stringify(provider),JSON.stringify(project??null),capturedAt,utcWindows(capturedAt).day,utcWindows(capturedAt).month).run();
   }
 
   async setFlag(name: typeof flags[number], enabled: boolean, version: number, now: number) {

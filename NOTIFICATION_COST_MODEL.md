@@ -31,3 +31,8 @@
 출시 이전 가정은 개인 알림과 조회 관계를 합해 알림당 0.5KB, 90일 데이터 범위와 정상 실행되는 정리 작업이다. 1,000 MAU 기준 월말 증가 추정은 1개월 2.70MB, 6·12·24·36·60개월 각 8.10MB다. 100 MAU와 500 MAU는 이 값의 0.1배·0.5배이고 5,000 MAU에서는 5배다. 세션·지원, 미삭제 백업·저널 및 기존 미디어 바이트는 이 표에서 별도로 추적한다. 삭제 목표 기간과 백업 보존은 운영에서 함께 검증한다.
 
 추가 서버 사용료는 로컬 개발 기준 0엔이다. 공급자 계정 공유, R2 저장, 로그 보존과 한도 지연은 실제 서비스의 청구 상한을 보장하지 않는다. [Workers 한도](https://developers.cloudflare.com/workers/platform/limits/) · [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/) · [FCM 한도](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas)
+
+
+## DEV-15 합산
+
+공용 알림, 개인 알림, 읽지 않음 조회의 추정과 실제 동시 수요를 분리한다. 대량 이벤트 시 푸시 또는 일반 백그라운드가 필수 삭제 작업 예산을 소비하지 않도록 운영 제한을 유지한다. [통합 비용](INTEGRATED_COST_MODEL.md)

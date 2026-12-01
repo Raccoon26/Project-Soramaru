@@ -1,7 +1,7 @@
 import {Budget,costConfiguration,metricDefinitions} from '../../../services/api/src/cost.ts';
 import {failure,HttpError,jsonResponse,readJson,validateUrl} from '../../../services/api/src/http.ts';
 import {allowRate,EdgeBurst} from '../../../services/api/src/rate.ts';
-import {checkEnvironment,isId,query,type Env} from '../../../services/api/src/platform.ts';
+import {checkEnvironment,isId,query,type Database,type Env} from '../../../services/api/src/platform.ts';
 import {StaffAuth,audit,intentDigest,staffCookie,type StaffConfig,type StaffSession} from './auth.ts';
 import {actions,requiresProof} from './actions.ts';
 import {acceptRole,recoverCredential,roleAction} from './approvals.ts';
@@ -109,22 +109,22 @@ async function details(env:Env,session:StaffSession,kind:string,id:string,url:UR
   throw missing();
 }
 
-async function dashboard(env:Env,session:StaffSession,now:number,providerReady?:()=>Promise<boolean>) {
-  checkScope(session,'operations');
-  const db=env.DB;
-  if(!(await new Budget(db).admit('essential',{d1Reads:30_000,d1Writes:3,r2B:2},now)).allowed) throw new HttpError(503,'cost_limited',60);
-  const [data,storage,firebase]=await Promise.all([db.batch([
-    query(db,"SELECT day,month,counters,snapshot_at AS snapshotAt,snapshot FROM usage_windows WHERE name='service'"),
-    query(db,'SELECT held_bytes AS held FROM media_capacity WHERE singleton=1'),
-    query(db,'SELECT held_bytes AS held FROM official_media_pool WHERE id=1'),
-    query(db,'SELECT name,enabled,version,updated_at AS updatedAt FROM feature_flags ORDER BY name'),
-    query(db,'SELECT name,byte_limit AS bytes,version,updated_at AS updatedAt FROM staff_limits ORDER BY name'),
-    query(db,'SELECT max(version) AS schema FROM schema_migrations'),
-    query(db,`SELECT id,kind,state,attempts,last_error AS error,run_at AS at
-      FROM scheduled_jobs WHERE state IN ('ready','leased','dead') ORDER BY run_at,id LIMIT 12`),
-    query(db,`SELECT id,scope,action,target_id AS target,reason_code AS reason,created_at AS at
-      FROM staff_audit WHERE scope='operations' ORDER BY created_at DESC,id DESC LIMIT 12`),
-    query(db,`WITH recent AS MATERIALIZED (SELECT state,joined_at FROM members ORDER BY rowid DESC LIMIT 5001),
+type WorkloadSample={at:number;data:Record<string,number>|null};
+class WorkloadSamples {
+  private readonly samples=new WeakMap<Database,{at:number;sample:WorkloadSample|null}>();
+
+  async get(db:Database,now:number) {
+    const previous=this.samples.get(db);
+    if(previous&&now>=previous.at&&now-previous.at<30_000) return previous.sample;
+    const active={at:now,sample:null as WorkloadSample|null};
+    this.samples.set(db,active);
+    active.sample=await this.sample(db,now).catch(()=>null);
+    return active.sample;
+  }
+
+  private async sample(db:Database,now:number):Promise<WorkloadSample|null> {
+    if(!(await new Budget(db).admit('bulk',{d1Reads:30_000},now,['scheduled_jobs_enabled'])).allowed) return null;
+    const data=await query(db,`WITH recent AS MATERIALIZED (SELECT state,joined_at FROM members ORDER BY rowid DESC LIMIT 5001),
       sessions AS MATERIALIZED (SELECT member_id,last_seen,revoked_at FROM member_sessions ORDER BY rowid DESC LIMIT 5001),
       reports AS MATERIALIZED (SELECT report.id,coalesce(c.state,'new') AS state FROM community_reports report
         LEFT JOIN staff_report_cases c ON c.report_id=report.id ORDER BY report.rowid DESC LIMIT 1001),
@@ -138,17 +138,37 @@ async function dashboard(env:Env,session:StaffSession,now:number,providerReady?:
       report_totals AS (SELECT count(*) AS sampledReports,
         count(CASE WHEN state IN ('new','reviewing','reopened','needs_information') THEN 1 END) AS openReports FROM reports),
       support_totals AS (SELECT count(*) AS sampledTickets,count(CASE WHEN state='received' THEN 1 END) AS openTickets FROM tickets)
-      SELECT * FROM member_totals CROSS JOIN active_totals CROSS JOIN report_totals CROSS JOIN support_totals`,now),
+      SELECT * FROM member_totals CROSS JOIN active_totals CROSS JOIN report_totals CROSS JOIN support_totals`,now)
+      .first<Record<string,number>>();
+    return {at:now,data};
+  }
+}
+
+async function dashboard(env:Env,session:StaffSession,now:number,samples:WorkloadSamples,providerReady?:()=>Promise<boolean>) {
+  checkScope(session,'operations');
+  const db=env.DB;
+  if(!(await new Budget(db).admit('essential',{d1Reads:300,d1Writes:3,r2B:2},now)).allowed) throw new HttpError(503,'cost_limited',60);
+  const [data,storage,firebase,workload]=await Promise.all([db.batch([
+    query(db,"SELECT day,month,counters,snapshot_at AS snapshotAt,snapshot FROM usage_windows WHERE name='service'"),
+    query(db,'SELECT held_bytes AS held FROM media_capacity WHERE singleton=1'),
+    query(db,'SELECT held_bytes AS held FROM official_media_pool WHERE id=1'),
+    query(db,'SELECT name,enabled,version,updated_at AS updatedAt FROM feature_flags ORDER BY name'),
+    query(db,'SELECT name,byte_limit AS bytes,version,updated_at AS updatedAt FROM staff_limits ORDER BY name'),
+    query(db,'SELECT max(version) AS schema FROM schema_migrations'),
+    query(db,`SELECT id,kind,state,attempts,last_error AS error,run_at AS at
+      FROM scheduled_jobs WHERE state IN ('ready','leased','dead') ORDER BY run_at,id LIMIT 12`),
+    query(db,`SELECT id,scope,action,target_id AS target,reason_code AS reason,created_at AS at
+      FROM staff_audit WHERE scope='operations' ORDER BY created_at DESC,id DESC LIMIT 12`),
     query(db,`SELECT id,kind,publish_at AS publishAt FROM official_publications WHERE state='released' AND publish_at>?1
       AND authorization_until>publish_at ORDER BY publish_at,id LIMIT 12`,now),
     query(db,'SELECT max(verified_at) AS backupAt FROM staff_backup_manifests'),
   ]),Promise.all([env.PRIVATE_MEDIA.head('readiness'),env.QUARANTINE.head('readiness')]).then(()=>true).catch(()=>false),
-  providerReady?providerReady().catch(()=>false):Promise.resolve(null)]);
+  providerReady?providerReady().catch(()=>false):Promise.resolve(null),samples.get(db,now)]);
   const usage=data[0]?.results[0] as {snapshotAt:number;counters:string;snapshot:string;day:string;month:string}|undefined;
   if(!usage) throw new HttpError(503,'unavailable');
   return {at:now,health:'local',schema:data[5]?.results[0]??null,flags:data[3]?.results??[],limits:data[4]?.results??[],
-    readiness:{d1:true,r2:storage,firebase,push:'unconnected'},workload:data[8]?.results[0]??null,schedule:data[9]?.results??[],
-    lastBackup:data[10]?.results[0]??null,
+    readiness:{d1:true,r2:storage,firebase,push:'unconnected'},workload:workload?.data??null,workloadAt:workload?.at??null,
+    schedule:data[8]?.results??[],lastBackup:data[9]?.results[0]??null,
     estimate:JSON.parse(usage.counters) as unknown,provider:usage.snapshotAt>0?JSON.parse(usage.snapshot) as unknown:null,
     observedAt:usage.snapshotAt||null,stale:usage.snapshotAt<=0||now-usage.snapshotAt>costConfiguration().snapshotTtl,
     day:usage.day,month:usage.month,allowances:metricDefinitions,storage:data[1]?.results[0],officialStorage:data[2]?.results[0],
@@ -157,6 +177,7 @@ async function dashboard(env:Env,session:StaffSession,now:number,providerReady?:
 
 export function createStaffHandler(options:Dependencies) {
   const burst=new EdgeBurst(40);
+  const samples=new WorkloadSamples();
   return async (request:Request,binding:StaffBindings) => {
     const requestId=crypto.randomUUID(),now=options.clock?.()??Date.now();
     const json=(value:unknown,status=200,extra:HeadersInit={})=>browserSecurity(jsonResponse(value,requestId,status,extra));
@@ -237,7 +258,7 @@ export function createStaffHandler(options:Dependencies) {
             FROM staff_credentials WHERE member_id=? ORDER BY created_at DESC,id LIMIT 12`,session.member).all();
           return json({items:rows.results});
         }
-      if(path==='/v1/staff/operations/status'&&!url.search) return json(await dashboard(env,session,now,options.providerReady));
+      if(path==='/v1/staff/operations/status'&&!url.search) return json(await dashboard(env,session,now,samples,options.providerReady));
         const match=/^\/v1\/staff\/moderation\/media\/([a-f0-9-]{36})$/.exec(path);
         if(match&&match[1]) {
           checkScope(session,'moderation');

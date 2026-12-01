@@ -296,3 +296,16 @@ DEV-12 클린 디버그 APK는 109,644,216바이트, DEV-13 증분 빌드는 165
 이전 시험 데이터가 쌓인 로컬 DB는 1,200행 제한으로 논리 백업을 중단했다. 별도 합성 시험 슬롯에 소량의 데이터와 역할을 생성해 AES-GCM 백업, 다른 DB에 복원, 체크섬·스키마·행 비교 및 검증 매니페스트 등록을 완료했다. 기존 DB는 보존했다.
 
 브라우저 시험에서 변경한 이미지 업로드 플래그가 이전 중단 시 유지된 상태를 찾아 원래 값으로 되돌렸다. 현재 브라우저 시험은 변경 검증 후 초기 값을 복원한다. Windows Flutter 시험은 공유 네이티브 빌드 산출물의 잠금을 피하기 위해 기본 시험과 실연결 시험을 순차로 실행한다.
+
+
+## DEV-15 확인 기록
+
+- DB·미디어 복구 및 악성/오래된 저널 거부의 결과는 [복구 시험](DISASTER_RECOVERY_TEST_REPORT.md)에 기록한다.
+- 100·500·1,000·5,000 MAU 합성 핸들러와 실제 로컬 바인딩의 비교는 [부하 시험](LOAD_TEST_REPORT.md)에 있다.
+- 모바일 로그인 세대 보호와 표시 최적화는 [모바일 성능](MOBILE_PERFORMANCE_REPORT.md)에서 플랫폼 검증과 구분한다.
+- D1 Free·R2·Firebase 공식 문서 및 계획 수치의 근거는 [통합 비용](INTEGRATED_COST_MODEL.md)에 있다.
+- API 및 저장소는 84/84, 정규 Flutter는 237/237과 실연결 옵트인 5건을 별도 실행했다. Windows에서 최초 병렬 실행 중 Worker 대기 한 번이 30초를 넘었으며 같은 환경의 별도 실행과 전체 2프로세스 시험은 통과했다. Flutter의 기본 FFmpeg 경로가 없는 상황은 프로젝트 E:의 FFmpeg를 지정하여 실연결 전건을 재실행했다.
+- TypeScript·ESLint·API/관리자 빌드, Flutter 포맷·분석·Golden·클린 번들/APK, Android v2 서명과 릴리스 인증 제어, Firebase 샌드박스, Chromium 가상 패스키, 동일 조건 부하와 복구를 확인했다.
+- 원본 54개 SHA-256 일치, 125개 추적 ID, npm 0건, Pub 잠금 118개 OSV 0건이다. 개발 전용 Firebase CLI의 Critical은 수정했고 기존 중간 14건은 남았다. [공급망 검토](FIREBASE_EMULATOR_GUIDE.md)
+- GitHub Linux Flutter 시험의 SQLite 자산 다운로드가 상류 릴리스 리다이렉트의 만료된 서명(HTTP 618)으로 중단됐다. CI 실행마다 동일 공식 릴리스 URL에 고유 쿼리를 붙여 새 리다이렉트를 요청한다. 고정 버전과 락파일, SQLite 빌드 훅의 SHA-256 검증은 유지한다. [SQLite 빌드 훅](https://pub.dev/documentation/sqlite3/latest/topics/hook-topic.html)
+- 일부 Linux CI에서 Chromium이 DevTools 포트를 열기 전에 첫 시작 확인이 만료됐다. CI 브라우저에서 공유 메모리와 데스크톱 암호 저장소 의존을 줄이고, 로컬 DevTools 이벤트와 포트 파일 양쪽에서 준비 상태를 확인한다. 테스트 샌드박스와 WebAuthn 등록·서명 검증은 유지한다.

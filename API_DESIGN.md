@@ -130,3 +130,8 @@ DEV-02는 기존 Workers 상태 API와 공용 타입을 그대로 사용한다. 
 POST는 정확한 Origin과 `X-Staff-Request: 1`을 요구한다. 요청마다 최대 25개 목록 항목, 세션·필터를 묶은 15분 커서, 보호 응답 `no-store`, 기존 오류 코드를 사용한다. 승인된 신고 첨부 JPEG는 `GET /v1/staff/moderation/media/:id?report=…&reason=…`에서 참조 확인 뒤 내려준다.
 
 합성 스탬프 이미지는 `parent=stamp`와 스탬프 ID를 가진 기존 인증 미디어 중계로 내려준다. 갤러리와 스탬프 권리를 모두 확인하며 공유 URL 제공을 차단한다.
+
+
+## DEV-15 집계 확장
+
+보호 댓글 및 게시물 응답은 수량이 5,000을 초과하면 기존 정수 필드를 5,000으로 보내고 해당 `commentCountCapped` 또는 `likesCapped`를 추가한다. 목록 커서 동작은 유지한다. `/v1/staff/operations/status`는 `workloadAt`의 표본 시각 및 `provider.project`의 가용 지표를 줄 수 있다. 조회 시 인증/역할 검사를 계속 적용한다. [성능](PERFORMANCE_OPTIMIZATION_GUIDE.md)

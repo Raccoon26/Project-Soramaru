@@ -23,7 +23,7 @@ import { playlistTarget,handlePlaylists } from './playlists.ts';
 import { audioTarget,handleAudio } from './audio-api.ts';
 import { discoveryTarget,handleDiscovery } from './discovery-api.ts';
 import { refreshPopular } from './discovery.ts';
-import { pruneDiscoveryData } from './discovery-retention.ts';
+import { pruneDiscoveryData,retentionDue } from './discovery-retention.ts';
 import { backfillSearch,type SearchKind } from './search-index.ts';
 import {handleOfficial,officialTarget} from './official-api.ts';
 import {emitOfficialPublication,pruneRetiredOfficialMedia} from './official-store.ts';
@@ -225,7 +225,8 @@ export async function scheduled(controller: ScheduledInvocation | null, bindings
     if (!admission.allowed) return;
     // Keep revoked/session history for 30 days and prune at most 20 per tick.
     await query(env.DB,`DELETE FROM member_sessions WHERE id IN (
-      SELECT id FROM member_sessions WHERE expires_at<? ORDER BY expires_at,id LIMIT 20)`,now-30*86400000).run();
+      SELECT id FROM (SELECT id FROM member_sessions WHERE expires_at<? ORDER BY expires_at,id LIMIT 80) expired
+      WHERE NOT EXISTS(SELECT 1 FROM push_installations p WHERE p.session_id=expired.id) LIMIT 20)`,now-30*86400000).run();
     const eventTime = controller?.scheduledTime ?? now;
     const window = Math.floor((Number.isSafeInteger(eventTime) && eventTime >= 0 && eventTime <= now ? eventTime : now)/900_000);
     const store = new MediaStore(env);
@@ -241,6 +242,10 @@ export async function scheduled(controller: ScheduledInvocation | null, bindings
       return;
     }
     if(normal&&window%4===0) {
+      if(await retentionDue(env.DB,now)) {
+        const retention=await budget.admit('bulk',{d1Reads:2_400,d1Writes:410,d1IndexWrites:250},now,['scheduled_jobs_enabled']);
+        if(retention.allowed) await pruneDiscoveryData(env.DB,now);
+      }
       const discovery=await budget.admit('optional-write',{d1Reads:580,d1Writes:130,d1IndexWrites:30},now,['search_enabled','scheduled_jobs_enabled']);
       if(discovery.allowed) await enqueue(env.DB,'maintain_discovery','discovery:'+Math.floor(window/4),{hour:Math.floor(window/4)},now).run();
       const pending=await query(env.DB,`SELECT 1 FROM scheduled_jobs WHERE kind='reconcile_media'
@@ -266,7 +271,6 @@ export async function scheduled(controller: ScheduledInvocation | null, bindings
           ['search_enabled','scheduled_jobs_enabled']);
         if(!budgeted.allowed)throw new Error('Discovery budget paused');
         await refreshPopular(env.DB,now);
-        await pruneDiscoveryData(env.DB,now);
         await backfillSearch(env.DB,kinds[hour%kinds.length]!,10);
       },reconcile_media:async (payload:unknown,jobId:string)=>{
         const inputs=payload as {quarantine?:string|null;private?:string|null;catalog?:string|null};

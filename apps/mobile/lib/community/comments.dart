@@ -391,6 +391,9 @@ class _CommentBoardState extends State<CommentBoard> {
     final id = row['id'] as String;
     final removed = row['removed'] == true;
     final children = row['commentCount'] as int? ?? 0;
+    final childCount = row['commentCountCapped'] == true
+        ? '$children+'
+        : '$children';
     final author = row['authorId'] as String?;
     final image = row['avatarMediaId'] as String?;
     final media = row['photoId'] as String?;
@@ -489,7 +492,9 @@ class _CommentBoardState extends State<CommentBoard> {
                       onPressed: () => thread == null
                           ? unawaited(_load(id, first: true))
                           : setState(() => threads.remove(id)),
-                      child: Text(thread == null ? '返信 $children 件' : '返信を閉じる'),
+                      child: Text(
+                        thread == null ? '返信 $childCount 件' : '返信を閉じる',
+                      ),
                     ),
                 ],
               ),

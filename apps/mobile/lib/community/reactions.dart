@@ -20,6 +20,7 @@ class ReactionButton extends StatefulWidget {
 class _ReactionButtonState extends State<ReactionButton> {
   late bool confirmed = widget.value['liked'] == true, wanted = confirmed;
   late int count = widget.value['likes'] as int? ?? 0;
+  late bool capped = widget.value['likesCapped'] == true;
   bool sending = false;
   Timer? debounce;
 
@@ -29,6 +30,7 @@ class _ReactionButtonState extends State<ReactionButton> {
     if (!sending && debounce == null && oldWidget.value != widget.value) {
       confirmed = wanted = widget.value['liked'] == true;
       count = widget.value['likes'] as int? ?? 0;
+      capped = widget.value['likesCapped'] == true;
     }
   }
 
@@ -63,6 +65,7 @@ class _ReactionButtonState extends State<ReactionButton> {
           if (wanted == target) wanted = data['liked'] as bool;
           confirmed = data['liked'] as bool;
           count = data['likes'] as int;
+          capped = data['likesCapped'] == true;
         });
       }
     } on MembershipFailure catch (error) {
@@ -87,7 +90,10 @@ class _ReactionButtonState extends State<ReactionButton> {
     label: 'いいね',
     selected: wanted,
     selectedColor: Palette.warning,
-    count: (count + (wanted ? 1 : 0) - (confirmed ? 1 : 0)).clamp(0, 10000000),
+    count: capped
+        ? count
+        : (count + (wanted ? 1 : 0) - (confirmed ? 1 : 0)).clamp(0, 10000000),
+    capped: capped,
     onPressed: toggle,
   );
 }

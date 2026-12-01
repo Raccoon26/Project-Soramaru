@@ -39,6 +39,7 @@ type Kind='post'|'comment';
 type Comment={id:string;postId:string;parentId:string|null;authorId:string|null;createdAt:number;removed:number;stamp:string|null};
 type Metrics={id:string;likes:number;liked:number;comments:number};
 type Activity={kind:string;id:string;postId:string;commentId:string|null;createdAt:number;body:string};
+const displayCountLimit=5000;
 
 function commentInput(input:Record<string,unknown>,editing:boolean) {
   if(Object.keys(input).some(k=>!['body','photoId','stampId',...(editing?[]:['parentId'])].includes(k))) {
@@ -76,14 +77,20 @@ export async function counts(db:Database,member:string,now:number,kind:Kind,ids:
   const following=kind==='post'?`c.post_id=t.id`:
     `c.post_id=(SELECT post_id FROM comments WHERE id=t.id) AND c.parent_id=t.id`;
   const result=await query(db,`${picked} SELECT t.id,
-    (SELECT count(*) FROM reactions r WHERE r.${column}=t.id AND ${memberVisible('r.member_id',viewer)}) AS likes,
+    (SELECT count(*) FROM (SELECT 1 FROM reactions r WHERE r.${column}=t.id AND ${memberVisible('r.member_id',viewer)}
+      LIMIT ${displayCountLimit+1})) AS likes,
     EXISTS(SELECT 1 FROM reactions r WHERE r.member_id=${viewer} AND r.${column}=t.id) AS liked,
-    (SELECT count(*) FROM comments c WHERE ${following} AND ${commentAccess}) AS comments
+    (SELECT count(*) FROM (SELECT 1 FROM comments c WHERE ${following} AND ${commentAccess}
+      LIMIT ${displayCountLimit+1})) AS comments
     FROM targets t`,member,now,JSON.stringify(ids)).all<Metrics>();
   return new Map(result.results.map(r=>[r.id,r]));
 }
 
-export const exposeCounts=(row:Metrics|undefined)=>({likes:row?.likes??0,liked:row?.liked===1,commentCount:row?.comments??0});
+export const exposeCounts=(row:Metrics|undefined)=>{
+  const likes=row?.likes??0,comments=row?.comments??0;
+  return {likes:Math.min(likes,displayCountLimit),liked:row?.liked===1,commentCount:Math.min(comments,displayCountLimit),
+    ...(likes>displayCountLimit?{likesCapped:true}:{}),...(comments>displayCountLimit?{commentCountCapped:true}:{})};
+};
 
 // DEV-13 can call this immediately before display or delivery. A queued record
 // cannot grant access to content that has changed since enqueue.
@@ -127,7 +134,7 @@ export class Interactions {
     const [metrics,badges]=await Promise.all([counts(this.db,this.id,this.now,'comment',rows.map(r=>r.id)),visibleBadges(this.db,authors,this.now)]);
     return rows.map(row=>({...row,removed:row.removed===1,stamp:row.stamp?JSON.parse(row.stamp) as unknown:null,
       ...(row.authorId&&badges.has(row.authorId)?{badge:badges.get(row.authorId)}:{}),
-      ...exposeCounts(metrics.get(row.id)),...(row.removed?{likes:0,liked:false}:{})}));
+      ...exposeCounts(metrics.get(row.id)),...(row.removed?{likes:0,liked:false,likesCapped:false}:{})}));
   }
 
   private async requireTarget(kind:Kind,id:string) {

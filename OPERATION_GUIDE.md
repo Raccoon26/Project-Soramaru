@@ -76,3 +76,8 @@ D1 Time Travel 즐겨찾기 지점 및 논리 내보내기(주간 암호화), �
 ## DEV-14 운영자 절차
 
 로컬 콘솔로 확인하는 절차는 일본어 [운영자 안내](ADMIN_CONSOLE_GUIDE.md), 장애 대응은 [비상 운영](EMERGENCY_OPERATION_GUIDE.md), 백업 승인과 격리 복원은 [복원 안내](ADMIN_BACKUP_RESTORE_GUIDE.md)를 따른다.
+
+
+## DEV-15 작업 경로
+
+비용 적체는 [성능 안내](PERFORMANCE_OPTIMIZATION_GUIDE.md), 장기 용량과 독립 사본은 [장기 저장](LONG_TERM_STORAGE_GUIDE.md), 합성 복구와 운영 승인 절차는 [재난 복구](DISASTER_RECOVERY_GUIDE.md)를 사용한다.

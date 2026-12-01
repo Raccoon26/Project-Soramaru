@@ -99,7 +99,7 @@ export async function handlePhoto(request:Request,url:URL,target:Target,env:Env,
     if(flags.results.some(row=>row.name==='maintenance_mode'&&row.enabled===1)) throw new HttpError(503,'maintenance',60);
     if(relay&&!flags.results.some(row=>row.name==='media_grants_enabled'&&row.enabled===1)) throw new HttpError(503,'cost_limited',60);
   }
-  if(!read||!reads.take(lease,now)) {
+  const reserve=async()=>{
     const allowed=await new Budget(env.DB).admit(request.method==='DELETE'?'essential':upload&&!read?'optional-write':'standard',
       {requests:batch,d1Reads:80*batch,d1Writes:upload?22:9,d1IndexWrites:12,r2B:relay?batch:0},now,
       relay||target.kind==='grant'?['media_grants_enabled']:upload&&!read&&request.method!=='DELETE'?['image_upload_enabled']:[]);
@@ -110,8 +110,9 @@ export async function handlePhoto(request:Request,url:URL,target:Target,env:Env,
       {kind:'network',key:'photo:'+group+':'+network,limit:read?450:100},
     ],now,batch);
     if(!rate.allowed) throw new HttpError(429,'rate_limited',rate.retryAfter);
-    if(read) reads.install(lease,now);
-  }
+  };
+  if(read) await reads.claim(lease,now,reserve);
+  else await reserve();
   const access=new PhotoAccess(env,actor.id,now);
   if(target.kind==='gallery') return {data:await access.gallery(url.searchParams,deps.key),status:200};
   if(target.kind==='album'&&id) return {data:await access.album(id),status:200};

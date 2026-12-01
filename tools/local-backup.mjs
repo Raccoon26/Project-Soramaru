@@ -8,7 +8,7 @@ import { digest, isId, schemaVersion } from '../services/api/src/platform.ts';
 const format = 1;
 const maxRows = 1200;
 const maxCipherBytes = 8_000_000;
-const expectedTables = ['schema_migrations',
+export const expectedTables = ['schema_migrations',
   'member_numbers','members','member_profiles','terms_acceptances','member_sessions','role_grants',
   'official_identities','staff_credentials','staff_challenges','deletion_requests',
   'posts','comments','tags','post_tags','blocks','reactions','badge_catalog','badge_awards','applied_badges',
@@ -30,7 +30,7 @@ function identifier(name) {
   return '"' + name + '"';
 }
 
-export async function captureRows(db) {
+export async function captureRows(db,{version=schemaVersion}={}) {
   const rows = await db.batch(expectedTables.map(table =>
     db.prepare('SELECT '+(table==='search_documents'?'rowid,*':'*')+' FROM ' + identifier(table) + ' ORDER BY rowid LIMIT ' + (maxRows + 1))));
   if (rows.some(row => row.results.length > maxRows)) throw new Error('Synthetic backup row limit exceeded');
@@ -38,7 +38,7 @@ export async function captureRows(db) {
     WHERE sql IS NOT NULL AND substr(name,1,1) <> '_' AND substr(name,1,7) <> 'sqlite_'
     ORDER BY name,type`).all();
   const tables = Object.fromEntries(expectedTables.map((table,i) => [table, rows[i].results]));
-  if (tables.schema_migrations.length !== (await migrations()).length) throw new Error('Apply all local migrations before backup');
+  if (tables.schema_migrations.length !== version) throw new Error('Apply all local migrations before backup');
   return { schema: schema.results, tables };
 }
 
@@ -83,7 +83,9 @@ async function unpack(envelope,key) {
 // Every entry is applied while the target remains unavailable to the application.
 export async function restore(db,envelope,key,journal,{isolateSessions=false}={}) {
   const saved = await unpack(envelope,key);
-  const list = await migrations();
+  const version=saved.tables.schema_migrations.length;
+  if (version<19||version>schemaVersion) throw new Error('Backup migration version is unsupported');
+  const list = (await migrations()).slice(0,version);
   if (!journal || !Number.isSafeInteger(journal.through) || journal.through < saved.at ||
       !Array.isArray(journal.entries) || journal.entries.length > maxRows ||
       saved.format !== format || !Number.isSafeInteger(saved.at)) throw new Error('Deletion journal or backup version invalid');
@@ -121,8 +123,27 @@ export async function restore(db,envelope,key,journal,{isolateSessions=false}={}
     db.prepare('INSERT INTO notification_entries(sequence,notification_id) VALUES (?,?)').bind(sequenceFloor,marker),
     db.prepare('DELETE FROM notifications WHERE id=?').bind(marker),
   ]:[];
-  const deletion = journal.entries.flatMap(entry => {
-    if (!Number.isSafeInteger(entry.at) || entry.at < 1 || entry.at > journal.through) {
+  const deletion = journal.entries.flatMap(entry => recoveryStatements(db,entry,journal.through));
+  await db.batch([
+    db.prepare(migrationLedger),
+    ...create.map(statement => db.prepare(statement)),
+    ...alter.map(statement=>db.prepare(statement)),
+    db.prepare('PRAGMA defer_foreign_keys=ON'),
+    ...virtual.map(statement=>db.prepare(statement)),...records,...preserveSequence,
+    db.prepare("INSERT INTO search_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='post'"),
+    db.prepare("INSERT INTO album_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='album'"),
+    db.prepare('INSERT INTO audio_search_fts(rowid,body) SELECT rowid,body FROM audio_search_documents'),
+    ...attach.map(statement => db.prepare(statement)),...deletion,
+    ...(isolateSessions?[db.prepare('UPDATE staff_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through),
+      db.prepare('DELETE FROM staff_registration_slots'),db.prepare('DELETE FROM staff_challenges'),
+      db.prepare('DELETE FROM staff_action_proofs'),
+      db.prepare('UPDATE member_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through)]:[]),
+  ]);
+  return saved.at;
+}
+
+export function recoveryStatements(db,entry,through) {
+    if (!Number.isSafeInteger(entry.at) || entry.at < 1 || entry.at > through) {
       throw new Error('Invalid deletion journal entry timestamp');
     }
     if(entry.kind==='right') {
@@ -179,23 +200,6 @@ export async function restore(db,envelope,key,journal,{isolateSessions=false}={}
           lease_token=NULL,attempts=0,run_at=excluded.run_at`)
         .bind(entry.memberId,entry.at,crypt.randomUUID()),
     ];
-  });
-  await db.batch([
-    db.prepare(migrationLedger),
-    ...create.map(statement => db.prepare(statement)),
-    ...alter.map(statement=>db.prepare(statement)),
-    db.prepare('PRAGMA defer_foreign_keys=ON'),
-    ...virtual.map(statement=>db.prepare(statement)),...records,...preserveSequence,
-    db.prepare("INSERT INTO search_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='post'"),
-    db.prepare("INSERT INTO album_fts(rowid,body) SELECT rowid,body FROM search_documents WHERE kind='album'"),
-    db.prepare('INSERT INTO audio_search_fts(rowid,body) SELECT rowid,body FROM audio_search_documents'),
-    ...attach.map(statement => db.prepare(statement)),...deletion,
-    ...(isolateSessions?[db.prepare('UPDATE staff_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through),
-      db.prepare('DELETE FROM staff_registration_slots'),db.prepare('DELETE FROM staff_challenges'),
-      db.prepare('DELETE FROM staff_action_proofs'),
-      db.prepare('UPDATE member_sessions SET revoked_at=max(created_at,?) WHERE revoked_at IS NULL').bind(journal.through)]:[]),
-  ]);
-  return saved.at;
 }
 
 const archive = new URL('../.local/backend/backups/',import.meta.url);
@@ -239,8 +243,9 @@ async function run() {
       const envelope = JSON.parse(await readFile(new URL(file,archive),'utf8'));
       const db = await runtime.getD1Database('DB');
       await restore(db,envelope,key,{ through:Date.now(),entries:[] });
-      const actual = await captureRows(db);
       const original = await unpack(envelope,key);
+      const archivedVersion=original.tables.schema_migrations.length;
+      const actual = await captureRows(db,{version:archivedVersion});
       if (JSON.stringify(actual.tables) !== JSON.stringify(original.tables)) throw new Error('Data comparison failed');
       if (JSON.stringify(schemaIdentity(actual.schema)) !== JSON.stringify(schemaIdentity(original.schema))) {
         throw new Error('Schema comparison failed');
@@ -255,7 +260,7 @@ async function run() {
             SELECT ?1,?2,?3,?4,?5,?6 WHERE EXISTS(SELECT 1 FROM members m JOIN role_grants g ON g.member_id=m.id
               JOIN staff_scopes s ON s.grant_id=g.id AND s.scope='recovery' WHERE m.id=?2 AND m.state='active'
               AND g.role='administrator' AND g.revoked_at IS NULL AND g.starts_at<=?5 AND (g.ends_at IS NULL OR g.ends_at>?5))
-            RETURNING id`).bind(manifest,subject,envelope.checksum,schemaVersion,at,original.at).all();
+            RETURNING id`).bind(manifest,subject,envelope.checksum,archivedVersion,at,original.at).all();
           if(!result.results.length) throw new Error('Recording requires a synthetic recovery operator');
           globalThis.console.log('Verified backup manifest ' + manifest);
         } finally {await source.dispose();}

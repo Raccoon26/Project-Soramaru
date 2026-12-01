@@ -1,3 +1,4 @@
+import {schemaVersion} from '../src/platform.ts';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
@@ -23,7 +24,7 @@ test('official local D1/R2 accepts inspected AAC, schedules by JST and withdraws
     const files=await migrations();
     await migrate(db,files.slice(0,13));
     const prior=(await query(db,'SELECT version,checksum FROM schema_migrations ORDER BY version').all()).results;
-    assert.equal(await migrate(db),19);
+    assert.equal(await migrate(db),schemaVersion);
     assert.deepEqual((await query(db,'SELECT version,checksum FROM schema_migrations WHERE version<=13 ORDER BY version').all()).results,prior);
     const env={APP_ENV:'test',DB:db,PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await runtime.getR2Bucket('QUARANTINE')};
     const key=await crypto.subtle.importKey('raw',new Uint8Array(32),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);

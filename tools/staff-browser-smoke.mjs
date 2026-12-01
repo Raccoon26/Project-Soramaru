@@ -12,9 +12,28 @@ const local=new URL('../.local/dev-14-preview/',import.meta.url);
 const people=JSON.parse(await readFile(new URL('synthetic-accounts.json',local),'utf8'));
 if(people.length!==5||people.some(person=>!person.email.endsWith('@soramaru.invalid'))) throw new Error('Synthetic fixture required');
 const profile=await mkdtemp(fileURLToPath(new URL('chromium-',local)));
+const linux=process.platform==='linux'?['--disable-dev-shm-usage','--password-store=basic']:[];
 const launch=spawn(browser,['--headless','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
   '--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update',
-  `--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore',windowsHide:true});
+  ...linux,`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
+let launchFailure=null,stderr='',reportedPort=null;
+launch.on('error',error=>{launchFailure=error;});
+launch.stderr.setEncoding('utf8');
+launch.stderr.on('data',chunk=>{
+  stderr=(stderr+chunk).slice(-4096);
+  reportedPort=stderr.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1]??reportedPort;
+});
+async function chromiumPort() {
+  for(let i=0;i<300;i++) {
+    if(launchFailure) throw launchFailure;
+    const port=reportedPort??(await readFile(`${profile}/DevToolsActivePort`,'utf8').catch(()=>'')).split('\n')[0];
+    if(port) return port;
+    if(launch.exitCode!==null) break;
+    await sleep(120);
+  }
+  const detail=stderr.replace(/ws:\/\/[^\s]+/g,'[local debugging endpoint]').trim();
+  throw new Error('Chromium did not start (exit: '+launch.exitCode+'). '+detail);
+}
 const ready=async(fn)=>{
   for(let i=0;i<100;i++) {const value=await fn().catch(()=>null);if(value) return value;await sleep(120);}
   throw new Error('Timed out waiting for the local browser');
@@ -40,7 +59,7 @@ async function connect(wsAddress) {
 }
 
 try {
-  const port=(await ready(()=>readFile(`${profile}/DevToolsActivePort`,'utf8'))).split('\n')[0];
+  const port=await chromiumPort();
   assert.match(port,/^\d+$/);
   const origin='http://localhost:8790';
   const makePage=async()=>{

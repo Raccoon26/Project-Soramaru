@@ -1,3 +1,4 @@
+import {schemaVersion} from '../src/platform.ts';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomBytes,randomUUID as uuid} from 'node:crypto';
@@ -45,7 +46,7 @@ async function withStaff(run) {
     };
     // Populate v17 first to verify existing identities and their rows on upgrade.
     const other=await member('保存された合成会員'),target=await member('合成発行者');
-    assert.equal(await migrate(db),19);
+    assert.equal(await migrate(db),schemaVersion);
     const staff=async(allowed)=>{
       const actor=await member('合成スタッフ'),grant=uuid(),credential=uuid(),sid=uuid(),cookie=secret();
       await db.batch([

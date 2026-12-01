@@ -125,3 +125,8 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-14 운영자 개발
 
 `npm run auth:emulator`, `npm run seed:staff`, `npm run dev:admin` 순서로 시작한다. 브라우저에서 `http://localhost:8790`을 사용한다. `npm run build:admin`은 배포하지 않고 번들만 검사한다. [일본어 운영자 안내](ADMIN_CONSOLE_GUIDE.md) · [검증 기록](TEST_REPORT.md)
+
+
+## DEV-15 비용과 복구 도구
+
+`node tools/model-integrated.mjs`로 합성 비용 수요와 최대 120개월의 저장량을 계산한다. `node tools/performance-load.mjs`는 합성 워크로드만 실행한다. `node tools/recovery-drill.mjs 100000`은 E: 프로젝트 `.local`에서 암호화 청크·격리 복원·해시 비교를 실행한다. [부하 시험](LOAD_TEST_REPORT.md) · [복원 포맷](BACKUP_FORMAT_GUIDE.md) · [운영자 복구](DISASTER_RECOVERY_GUIDE.md)

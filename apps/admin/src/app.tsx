@@ -77,6 +77,7 @@ function Rows({fields,rows,select,caption}:{fields:string[];rows:RecordData[];se
 
 function Dashboard({data,select}:{data:RecordData;select:(row:RecordData)=>void}) {
   const usage=data['estimate'] as Record<string,number>??{};
+  const sample=data['provider'] as {provider?:Record<string,number>;project?:Record<string,number>}|null;
   const allowances=data['allowances'] as Record<string,[string,number]>??{};
   const headline=['requests','d1Reads','d1Writes','r2A','r2B','r2StoredBytes'];
   const workload=data['workload'] as RecordData??{};
@@ -100,9 +101,17 @@ function Dashboard({data,select}:{data:RecordData;select:(row:RecordData)=>void}
           <progress value={Math.min(current,limit)} max={limit} aria-label={labels[key]??key}/><small>上限 {number(limit)}</small></div>;
       })}</div>
     </section>
+    {sample?.provider&&<section className="panel"><h2>供給元の集計</h2>
+      <p>{data['stale']?'前回の集計です。最新の数値を取得できていません。':'計測期間と集計時刻を確認してください。'}</p>
+      <div className="metric-grid">{headline.map(key=><div className="metric" key={key}>
+        <span>{labels[key]??key}</span><strong>アカウント全体 {number(sample.provider?.[key])}</strong>
+        <small>プロジェクト {number(sample.project?.[key])}</small>
+      </div>)}</div>
+    </section>}
     <section className="panel"><h2>無料枠と費用</h2><p>ローカル推定の最大使用率 {Math.floor(ratio*100)}%。現在の目安は「{cap}」です。</p>
       <p>追加の運営費はローカル開発で0円。運営環境の請求見込みは供給元の計測が接続されるまで確定できません。</p></section>
     <section className="panel"><h2>会員・対応状況</h2><p>直近の最大5,001件の会員・セッション、最大1,001件の通報・問い合わせから集計。日次・月次は端末の最終利用を会員単位で数えます。</p>
+      <p>{data['workloadAt']==null?'集計を取得できませんでした。':'集計時刻（JST） '+jst(data['workloadAt'])}</p>
       <div className="metric-grid">{countFields.map(([label,key])=><div className="metric" key={key}><span>{labels[label!]??label}</span>
         <strong>{number(workload[key!])}</strong></div>)}</div></section>
     <section className="panel"><h2>サービスの準備状況</h2><p>D1 {reach('d1')} ・ R2 {reach('r2')} ・ Firebase {reach('firebase')} ・ プッシュ {reach('push')}</p>

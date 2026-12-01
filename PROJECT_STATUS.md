@@ -126,3 +126,12 @@ DEV-12 **COMPLETE**는 [PR #14](https://github.com/Raccoon26/Project-Soramaru/pu
 DEV-13 **COMPLETE**는 [PR #15](https://github.com/Raccoon26/Project-Soramaru/pull/15)의 병합 커밋 `756f6cc9bca2ad88bd0c41123cf05f7ac0ba2a89`와 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46434815027)에서 확인했다.
 
 DEV-14는 `dev/dev-14-staff-admin-console`에서 진행한다. 합성 Firebase + WebAuthn, 제한된 관리자 API 및 React 화면, D1 v19와 기존 Drift v7, 회원 API의 권리·비용 제한, 격리 복원 절차를 연결했다. 운영 인프라와 결제 설정을 만들지 않아 추가 서버 운영비는 0엔이다. 일반 브라우저와 실제 보안 키·운영 공급자 검증의 범위는 [시험 보고](TEST_REPORT.md)에 구분한다. [운영자 안내](ADMIN_CONSOLE_GUIDE.md) · [출시 조건](RELEASE_CHECKLIST.md)
+
+
+## DEV-15 비용·성능·복구
+
+DEV-14 **COMPLETE**는 [PR #16](https://github.com/Raccoon26/Project-Soramaru/pull/16)과 최종 main `f2bbe02985cab5d41e75dd8c2d4f9324276e3691`, [main CI](https://github.com/Raccoon26/Project-Soramaru/actions/runs/46453713270)에서 확인했다. DEV-15 브랜치는 `dev/dev-15-performance-cost-recovery`다.
+
+DEV-15는 D1 v20 보존 인덱스, 같은 세션의 동시 예약 최적화, 관리자 표본 집계, 공급자 대사 입력, 회원 상태 중복 요청 병합, 청크 암호화 및 제한 저널 복원을 연결한다. 실제 운영 리소스를 생성한 내역은 없고 추가 서버 운영비는 0엔이다. 로컬 API·저장소 84건, Flutter 237건과 로컬 실연결 5건, Chromium WebAuthn, 클린 ARM64 디버그 및 릴리스 APK를 검증했다. 집계 근거는 [부하 시험](LOAD_TEST_REPORT.md), [복구 시험](DISASTER_RECOVERY_TEST_REPORT.md)에 있다.
+
+최종 CI와 병합 상태는 [DEV-15 PR](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-15-performance-cost-recovery)과 [main CI](https://github.com/Raccoon26/Project-Soramaru/actions?query=branch%3Amain)에서 확인한다. 공급자 CPU·실제 청구·운영 Time Travel·실기기 및 별도 운영의 승인 조건은 [출시 점검](RELEASE_CHECKLIST.md)에 남긴다.

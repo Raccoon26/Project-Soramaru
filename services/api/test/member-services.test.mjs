@@ -1,3 +1,4 @@
+import {schemaVersion} from '../src/platform.ts';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createApi} from '../src/index.ts';
@@ -20,7 +21,7 @@ async function harness(fn) {
     const DB=await runtime.getD1Database('DB');
     const prior=await migrations();
     assert.equal(await migrate(DB,prior.slice(0,15)),15);
-    assert.equal(await migrate(DB),19);
+    assert.equal(await migrate(DB),schemaVersion);
     const env={APP_ENV:'test',DB,PRIVATE_MEDIA:await runtime.getR2Bucket('PRIVATE_MEDIA'),QUARANTINE:await runtime.getR2Bucket('QUARANTINE')};
     const now=Date.UTC(2026,10,30,7,0);
     const key=await globalThis.crypto.subtle.importKey('raw',new Uint8Array(32),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);

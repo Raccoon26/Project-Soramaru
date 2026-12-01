@@ -68,16 +68,17 @@ export async function handleMemberServices(request:Request,url:URL,route:Route,e
   const scope=read?'read':kind;
   const bucket=[{kind:'user' as const,key:'help:'+scope+':'+actor.member.id,limit:read?60:kind==='ticket'?3:18},
     {kind:'network' as const,key:'help:'+scope+':'+network,limit:read?240:60}];
-  const lease='member-services:'+actor.session.id+':'+network;
+  const lease='member-services:'+(kind==='unread'?'unread:':'read:')+actor.session.id+':'+network;
   const flags=essential?[]:['notifications_enabled' as const];
-  if(!read||!reads.take(lease,now)) {
-    await admit(env,now,bucket,read?4:1,read?'read':essential?'essential':'write',
-      {rowsPerRequest:kind==='unread'?1400:320,extraWrites:read?0:10,flags});
-    if(read) reads.install(lease,now);
-  } else if(!await query(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM feature_flags
-    WHERE name='maintenance_mode' AND enabled=1 OR name='notifications_enabled' AND enabled=0)`).first()) {
-    throw new HttpError(503,'maintenance',60);
-  }
+  const reserve=()=>admit(env,now,bucket,read?4:1,read?'read':essential?'essential':'write',
+    {rowsPerRequest:kind==='unread'?1400:320,extraWrites:read?0:10,flags});
+  if(read) {
+    const current=(await query(db,`SELECT name,enabled FROM feature_flags
+      WHERE name IN ('maintenance_mode','notifications_enabled')`).all<{name:string;enabled:number}>()).results;
+    if(current.find(flag=>flag.name==='maintenance_mode')?.enabled!==0) throw new HttpError(503,'maintenance',60);
+    if(current.find(flag=>flag.name==='notifications_enabled')?.enabled!==1) throw new HttpError(503,'cost_limited',60);
+    await reads.claim(lease,now,reserve);
+  } else await reserve();
   const inbox=new Inbox(db,actor,now);
   switch(kind) {
     case 'inbox':case 'personal':return result(await inbox.list(url.searchParams,options.key,kind==='personal'));

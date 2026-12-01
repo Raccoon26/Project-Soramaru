@@ -92,6 +92,7 @@ class MembershipController extends ChangeNotifier {
   String? _refreshSecret;
   String? _nonce;
   Future<String>? _refreshing;
+  ({int epoch, bool forced, Future<void> completion})? _statusRequest;
   int _refreshEpoch = -1;
   var _epoch = 0;
   var _closed = false;
@@ -438,14 +439,38 @@ class MembershipController extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshStatus({bool force = false}) async {
+  Future<void> refreshStatus({bool force = false}) {
+    final epoch = _epoch;
+    final running = _statusRequest;
+    if (running != null && running.epoch == epoch) {
+      if (!force || running.forced) return running.completion;
+      return running.completion.then((_) {
+        _requireEpoch(epoch);
+        return refreshStatus(force: true);
+      });
+    }
+    late final Future<void> completion;
+    completion = _loadStatus(epoch, force).whenComplete(() {
+      if (identical(_statusRequest?.completion, completion)) {
+        _statusRequest = null;
+      }
+    });
+    _statusRequest = (epoch: epoch, forced: force, completion: completion);
+    return completion;
+  }
+
+  Future<void> _loadStatus(int epoch, bool force) async {
     if (force) await _token(force: true);
+    _requireEpoch(epoch);
     final value = await _call('/v1/me/session');
+    _requireEpoch(epoch);
     final session = value['session'];
     final expires = session is Json ? session['expiresAt'] : null;
     if (expires is int &&
         expires - DateTime.now().millisecondsSinceEpoch < 900000) {
-      _assign(await _call('/v1/sessions/renew', method: 'POST'));
+      final renewed = await _call('/v1/sessions/renew', method: 'POST');
+      _requireEpoch(epoch);
+      _assign(renewed);
     } else {
       _assign(value);
     }

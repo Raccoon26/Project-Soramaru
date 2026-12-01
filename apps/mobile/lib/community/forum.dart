@@ -507,6 +507,7 @@ class ForumCard extends StatelessWidget {
                 icon: Icons.chat_bubble_outline,
                 label: 'コメント',
                 count: post['commentCount'] as int,
+                capped: post['commentCountCapped'] == true,
                 onPressed: () => n.open<void>(Destination(Screen.comments, id)),
               ),
             ],
