@@ -94,7 +94,9 @@ class _ForumListState extends State<ForumList> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _invalidate();
+    if (state == AppLifecycleState.resumed && !loading) {
+      unawaited(_load(reset: true, clearOnFailure: true));
+    }
   }
 
   void _nearEnd() {
@@ -107,7 +109,11 @@ class _ForumListState extends State<ForumList> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _load({bool reset = false, bool clear = false}) async {
+  Future<void> _load({
+    bool reset = false,
+    bool clear = false,
+    bool clearOnFailure = false,
+  }) async {
     if (!reset && (loading || cursor == null)) return;
     final generation = ++sequence;
     setState(() {
@@ -151,6 +157,10 @@ class _ForumListState extends State<ForumList> with WidgetsBindingObserver {
     } catch (e) {
       if (!mounted || generation != sequence) return;
       setState(() {
+        if (clearOnFailure) {
+          posts.clear();
+          pinned = [];
+        }
         error = e;
         loading = false;
       });

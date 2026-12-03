@@ -25,3 +25,19 @@ npm run auth:emulator
 2026-11-27 레지스트리 최신 Firebase CLI는 15.37.0이다. 개발 도구에 중간 항목 14개가 남아 있다. 직접 의존성은 firebase-tools이며 Pub/Sub, OpenTelemetry, archiver, glob, minimatch, UUID 등을 포함한 나머지는 전이 패키지다. 네 가지 원문 advisory ID는 GHSA-8988-4f7v-96qf, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-w5hq-g745-h8pq다. Auth Emulator는 루프백 및 합성 데이터 전용이며 운영 의존성 검사와 분리한다. 호환 업그레이드가 확인될 때 재검사한다.
 
 2026-12-01 Windows 개발 경로의 신규 Critical 항목을 확인하여 루트 잠금 파일과 별도 Firebase 도구의 `cross-spawn`을 7.1.2로 갱신했다. 루트 취약점 0건, Firebase CLI는 중간 14건·Critical 0건이고 로컬 Auth Emulator 회귀가 통과했다. [GitHub 보안 권고](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
+
+## DEV-17 Mac에서 미디어 실연결 시험
+
+프로젝트 Node·FFmpeg·FFprobe를 현재 셸의 `PATH`에 적용한다. `npm run db:migrate`, `node tools/photo-fixtures.mjs`, `node tools/audio-fixtures.mjs download`로 합성 갤러리와 다운로드가 허용된 합성 VOICE를 준비한다. `npm run auth:emulator`와 `npm run auth:worker`를 실행한 뒤 아래 명령을 `apps/mobile`에서 실행한다.
+
+```sh
+flutter test --no-pub --concurrency=1 \
+  --dart-define=DEV08_LOCAL=true --dart-define=DEV09_AUDIO_LOCAL=true \
+  --dart-define=DEV10_LOCAL=true --dart-define=DEV11_LOCAL=true \
+  --dart-define=DEV12_LOCAL=true --dart-define=DEV13_LOCAL=true \
+  test/discovery_local_test.dart test/offline_audio_live_test.dart \
+  test/official_studio_live_test.dart test/rewards_live_test.dart \
+  test/member_services_live_test.dart
+```
+
+실제 iPhone용 사설 HTTPS 연결은 [iPhone 설치 가이드](IPHONE_INSTALLATION_GUIDE.md)를 참조한다. `npm run dev:admin`은 대상 Mac의 루프백에서만 실행한다.

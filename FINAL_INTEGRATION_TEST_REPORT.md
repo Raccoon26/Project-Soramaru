@@ -20,3 +20,8 @@
 - Android ARM64 테스트 빌드와 iOS 정적 구성은 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)와 [프로젝트 상태](PROJECT_STATUS.md)를 따른다. iOS 실행과 실제 Android 설치 증거는 DEV-17 범위다.
 
 Flutter 오프라인 반복 탐색, 관리자 가상 패스키 등록·로그아웃 반복과 부하 재시험을 실행했다. 실제 장시간 기기 측정과 플랫폼별 성능은 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)를 따른다. 요구사항별 경계와 실행 범위는 [전수 감사](FINAL_REQUIREMENTS_AUDIT.md)에 연결한다.
+
+
+## DEV-17 Mac 로컬 통합
+
+Firebase Auth Emulator·Workers·D1/R2, Chromium WebAuthn 및 합성 암호화 백업 복원이 통과했다. 사설 HTTPS 중계는 키 없을 때 403, 정상 키 readiness 200, 관리자 경로 404를 관찰했다. [시험 보고](TEST_REPORT.md) · [iPhone 검증](IPHONE_REAL_DEVICE_TEST_REPORT.md)

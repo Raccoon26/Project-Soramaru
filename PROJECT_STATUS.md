@@ -146,3 +146,14 @@ DEV-15 **COMPLETE**의 기준은 [PR #17](https://github.com/Raccoon26/Project-S
 Windows에서 Flutter 번들, ARM64 디버그·릴리스 테스트 APK, AAB, APK v2 로컬 서명, API 36 및 16KB 배치를 확인했다. 승인된 운영 구성 없이 릴리스 보호 기능은 닫힌다. iOS는 설정 정적 검사만 수행했다. DEV-17 실기기·운영 공급자·권리 승인과 정식 서명은 출시 조건이다. [Mac 인계](DEV17_MAC_HANDOVER.md) · [기기 검증](DEV17_DEVICE_TEST_MATRIX.md) · [출시 차단](RELEASE_BLOCKERS.md)
 
 Cloudflare/Firebase 운영 리소스, 결제 및 실제 배포는 활성화하지 않았다. 추가 서버 운영비는 0엔이다. DEV-16의 병합 여부와 CI는 [현재 PR 조회](https://github.com/Raccoon26/Project-Soramaru/pulls?q=is%3Apr+head%3Adev%2Fdev-16-final-integration-security-audit)에서 확인한다. DEV-17 시작은 별도 지시 후 진행한다.
+
+
+## DEV-17 Mac 인수 및 플랫폼 검증
+
+Mac 체크아웃 `cb05259`에서 `dev/dev-17-platform-release-validation`로 시작했다. iPhone 17e(iOS 27.2) Simulator와 Apple Development 자격을 확인했다. 실제 iPhone 13 Pro Max(iOS 27.3)는 Device Hub의 무선 페어링으로 연결했다. [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md) · [빌드](RELEASE_BUILD_REPORT.md) · [실기기](IPHONE_REAL_DEVICE_TEST_REPORT.md)
+
+최종 소스의 Flutter 기본 시험 240건과 합성 서버 실연결 5건을 통과했다. Android Emulator에서 음성 재생 중 6초간 위젯 빌드 호출을 3,168회에서 84회로 줄였고 최종 Debug APK에서도 재현했다. 사용자가 시뮬레이터·에뮬레이터를 우선하기로 해 추가 실기기 검증을 보류한다. 실제 iPhone에서는 개발 서명 앱의 설치·로그인, 프로필·5개 탭, 잠금 중 스트리밍까지 확인했다. [성능 보고](IPHONE_PERFORMANCE_REPORT.md)
+
+검증한 앱과 SDK·의존성 캐시를 보존하고 설치 압축본, 패키징 사본과 완료된 합성 시험 슬롯을 정리했다. Mac 프로젝트는 최초 31.565 GB에서 최종 28.803 GB로 줄었다. [디스크 보고](DEV17_DISK_USAGE_REPORT.md)
+
+중간 체크포인트는 DEV-17 전용 브랜치와 `main` 대상 Draft PR로 관리한다. 물리 기기 검증은 사용자 지시에 따라 보류하며, GitHub CI 결과와 재개 시 필요한 기기별 시험·로컬 산출물은 출시 준비도 문서에서 찾을 수 있다. [체크포인트와 재개 절차](FINAL_RELEASE_READINESS_REPORT.md)

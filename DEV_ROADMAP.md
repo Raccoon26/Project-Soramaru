@@ -64,3 +64,8 @@ React와 독립 관리자 Worker에서 모바일 발행 권한과 운영 관리 
 ## DEV-15 인수인계
 
 [비용·성능](PERFORMANCE_OPTIMIZATION_GUIDE.md), [재난 복구](DISASTER_RECOVERY_GUIDE.md), [로컬 증거](TEST_REPORT.md)를 DEV-16 보안 확인 입력으로 넘긴다. 공급자 청구·실제 CPU와 iOS/Android 장치 시험은 운영 승인 이후 각각 검증한다.
+
+
+## DEV-17 출시 판단
+
+Mac 빌드, 필수 iPhone 실기기 및 Android 회귀의 결과를 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 기록한다. 운영 활성화와 배포는 [승인 후 검증](PRODUCTION_ACTIVATION_GUIDE.md) 절차를 따른다.

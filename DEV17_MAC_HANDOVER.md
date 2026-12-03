@@ -23,3 +23,10 @@ flutter build ios --no-codesign --no-pub
 8. macOS에서 운영체제 글리프가 달라지는 Golden 실패가 있으면 현 화면과 기존 요구사항을 조사한다. 공통 코드 변경 후 Android와 iOS 시험을 모두 다시 실행한다. [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)
 
 원본 54개, 개인 경로, 서명 자격·에뮬레이터 키와 캡처는 공개 저장소와 CI 아티팩트에서 제외한다.
+
+
+## 2026-12-02 JST Mac 인수 기록
+
+arm64 MacBook Air, macOS 27.0, RAM 8GB, Xcode 27.2 및 iOS 27.2 SDK를 확인했다. Flutter 3.50.1/Dart 3.14.0, Node 24.19.0/npm 11.17.0, Temurin 21.0.13.1, FFmpeg·FFprobe 6.0, Firebase CLI 15.37.0은 `.local/sdk/` 또는 `.local/dev-17-tools/`에 설치했다. Pub·npm·Gradle은 `.local/pub-cache/`, `.local/npm-cache/`, `.local/gradle/`을 사용한다. Firebase·D1/R2·암호화 백업은 `.local/firebase/`, `.local/backend/`와 하위 `backups/`, 합성 미디어·검증 로그·프리뷰는 `.local/dev-17-preview/`, 빌드 원본은 `apps/mobile/build/`에 있다. Xcode·CoreSimulator 캐시와 Apple 서명 Keychain 및 프로비저닝은 OS가 관리한다.
+
+설치 SDK와 핵심 캐시를 기존 경로에서 재사용한다. 용량 측정, 선별 정리, 보존본과 재현 기준은 [디스크 보고](DEV17_DISK_USAGE_REPORT.md)에 있다.

@@ -13,3 +13,8 @@
 필드·테이블별 세부 보존 대상은 [개인정보 인벤토리](PRIVACY_DATA_INVENTORY.md)와 [삭제 매트릭스](ACCOUNT_DELETION_MATRIX.md)에 있다. 권리 검토 중에도 Firebase 신원 정리를 수행한다. 공식 저작물·법정 보존 결정과 동시에 보존되는 자료는 최소 접근과 의무 기간을 별도 승인한다. 로컬 합성 데이터는 실제 계정의 동의 증거로 쓸 수 없다.
 
 스토어 제출 전 운영자가 실제 데이터 흐름과 SDK 수집 항목을 확정하고 일본어 개인정보 정책, 계정 삭제 웹 및 스토어 서술을 일치시킨다. Apple 앱 내부 계정 삭제와 Google Play 앱·웹 삭제, 사용 범위 및 제3자 SDK 표기를 확인했다. [Apple 계정 삭제](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) · [Google Play 계정 삭제](https://support.google.com/googleplay/android-developer/answer/13327111) · [Google Play Data safety](https://support.google.com/googleplay/android-developer/answer/10787469)
+
+
+## DEV-17 iOS 설정
+
+Runner의 Privacy Manifest가 파일 메타데이터와 저장 여유 검사 사유를 선언한다. 앱·SDK 개인정보 선언 및 최종 IPA 이전 설정은 [네이티브 보고](IOS_NATIVE_COMPATIBILITY_REPORT.md)와 [빌드 보고](RELEASE_BUILD_REPORT.md)에 기록한다. 실제 권한·Keychain·앱 스위처 검증은 [iPhone 시험](IPHONE_REAL_DEVICE_TEST_REPORT.md)에 연결한다.

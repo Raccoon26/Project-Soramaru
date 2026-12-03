@@ -317,3 +317,14 @@ DEV-12 클린 디버그 APK는 109,644,216바이트, DEV-13 증분 빌드는 165
 - 합성 100/500/1,000/5,000 부하 및 320,000행 대형 복구를 실행했다. 독립 R2 복원에서 적격 객체 4개와 제외 대상 3개를 확인했다. 공개 이력 검사와 원본 54개 해시 재검증을 수행했다.
 - Android 로컬 디버그 APK, 릴리스 APK와 AAB에서 APK v2 테스트 서명, 목표 API 36 및 16KB 정렬을 확인했다. iOS는 plist 및 Xcode 소스 설정을 Windows에서 검토했다. 기기 설치·배터리·발열·오디오 세션의 실측은 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)에 남긴다.
 - npm 프로젝트와 운영 의존성, 잠금 Pub 118개에서 알려진 항목 0건이었다. Android Maven 배포 런타임 117개에서 중간 1건을 발견하고 Guava 33.7.2-android로 해결했으며 재조회는 0건이었다. Firebase CLI는 개발·CI 전용 중간 14건을 별도 기록한다. [보안 감사](SECURITY_AUDIT_REPORT.md)
+
+
+## DEV-17 Mac 검증
+
+Node 잠금 설치, ESLint/TypeScript, API·저장소 87건, API/관리자 빌드, Firebase 통합, D1 v20과 암호화 복원, Chromium WebAuthn이 통과했다. Mac Flutter 분석과 기본 시험 237건이 통과했다. OS별 Golden 2건은 Mac에서 건너뛰었고, 별도 실연결 5건은 모두 통과했다. 실연결 첫 시도에서 사진·음성 휘처가 없어 2건이 실패했다. 로컬 사진·음성 휘처를 생성하고 동일한 시험을 다시 실행해 확인했다. [합성 실행 안내](FIREBASE_EMULATOR_GUIDE.md) · [iOS·Android 빌드](RELEASE_BUILD_REPORT.md) · [iPhone](IPHONE_REAL_DEVICE_TEST_REPORT.md)
+
+디스크 정리 뒤 FFmpeg 경로를 포함해 `npm test`를 재실행하여 87건을 재확인했다. Gradle 설치 압축을 정리한 뒤 `./gradlew --offline --version`이 성공했다. Chromium 실행 실패를 재현했을 때 해당 임시 프로필이 종료 후 남지 않았다. [디스크 보고](DEV17_DISK_USAGE_REPORT.md)
+
+속도 수정 뒤 Dart 포맷·Flutter 분석, Flutter 기본 시험 239건과 별도 로컬 실연결 5건을 통과했다. 시뮬레이터 네이티브 AAC 96·128kbps 시험은 재실행에서 1건을 통과했다. 피드 새로고침과 구간 음원 연결 재사용의 새 회귀 시험 2건이 기본 시험에 포함됐다. [성능 보고](IPHONE_PERFORMANCE_REPORT.md) · [네이티브 시험](IOS_NATIVE_COMPATIBILITY_REPORT.md)
+
+재생 위치·버퍼·드래그 갱신을 타임라인에 한정하는 회귀 시험을 추가했다. 최종 코드에서 Flutter 분석, 기본 시험 240건 및 Firebase·Worker·D1·R2 실연결 5건을 통과했다. 기본 시험에서 OS별 Golden 2건과 별도 플래그로 실행한 실연결 5건은 건너뛰었다. Android Emulator의 같은 합성 트랙에서 각 6초 동안 `Flutter.RebuiltWidgets`가 집계한 위젯 빌드가 3,168회에서 84회로 감소했다. [위젯 빌드 계측](IPHONE_PERFORMANCE_REPORT.md)

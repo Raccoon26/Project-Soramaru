@@ -140,3 +140,8 @@
 | DEV-03 | 각 DEV 테스트 작성·실행, 문서 갱신, 미해결 기록. | 00–17 / — | 이력과 완료·잔여 조건. [상태](PROJECT_STATUS.md) · [시험 보고](TEST_REPORT.md) · [로드맵](DEV_ROADMAP.md) | 검증 → 검증 | 구현 완료 / 통과 | 해당 없음 / 해당 없음 (—) | — / — |
 | DEV-04 | GitHub 커밋·Push·PR·CI·리뷰·조건부 자동 병합을 적용한다. | 00–17 / — | 기준 main/원격 및 동작 승인 절차. [CI](.github/workflows/ci.yml) · [상태](PROJECT_STATUS.md) | 검증 → 검증 | 부분 구현 / 정적 확인 | 해당 없음 / 해당 없음 (—) | — / 병합 절차 |
 | DEV-05 | 테스트·보안·개인정보·비용·E:·PR 및 DEV-01 가능 여부를 한국어로 보고한다. | 00 / — | 이력과 완료·잔여 조건. [상태](PROJECT_STATUS.md) · [시험 보고](TEST_REPORT.md) · [로드맵](DEV_ROADMAP.md) | 일부 검증 → 일부 검증 | 구현 완료 / 정적 확인 | 해당 없음 / 해당 없음 (—) | — / — |
+
+
+## DEV-17 증거
+
+위 125개 전수 표는 DEV-16 기준이다. ENV-11은 Mac을 인수했고 AUDIO-10은 iOS와 Android의 네이티브 채널을 일반 구성에 등록했다. TECH-03·SEC-08의 로컬 합성 통합, 58경로·5탭·9딥링크의 플랫폼별 상태는 [시험 보고](TEST_REPORT.md)와 [실기기 시험](IPHONE_REAL_DEVICE_TEST_REPORT.md)에 기록한다.

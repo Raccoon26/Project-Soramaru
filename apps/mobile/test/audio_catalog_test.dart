@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bootstrap/audio/playback.dart';
+import 'package:bootstrap/audio/screens.dart';
 import 'package:bootstrap/community/drafts.dart';
 import 'package:bootstrap/membership/controller.dart';
 import 'package:bootstrap/membership/gateway.dart';
@@ -72,9 +73,14 @@ class PlaybackFixture extends ChangeNotifier implements AudioPlayback {
   @override
   bool playing = false;
   @override
-  Duration position = const Duration(seconds: 15);
+  final ValueNotifier<AudioProgress> progress = ValueNotifier((
+    position: const Duration(seconds: 15),
+    buffered: const Duration(seconds: 32),
+  ));
   @override
-  Duration get buffered => const Duration(seconds: 32);
+  Duration get position => progress.value.position;
+  @override
+  Duration get buffered => progress.value.buffered;
   @override
   Duration get duration => Duration(milliseconds: track?.durationMs ?? 0);
   @override
@@ -110,7 +116,7 @@ class PlaybackFixture extends ChangeNotifier implements AudioPlayback {
 
   @override
   Future<void> seek(Duration target) async {
-    position = target;
+    progress.value = (position: target, buffered: buffered);
     notifyListeners();
   }
 
@@ -145,6 +151,12 @@ class PlaybackFixture extends ChangeNotifier implements AudioPlayback {
   }
 
   @override
+  void dispose() {
+    progress.dispose();
+    super.dispose();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -166,6 +178,58 @@ Future<void> _save(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets('audio progress and drag leave the player controls intact', (
+    tester,
+  ) async {
+    final playback = PlaybackFixture();
+    await playback.open((
+      id: contentId,
+      title: '合成音声',
+      coverId: null,
+      tracks: [(id: trackId, title: '合成トラック', durationMs: 65000, version: 1)],
+    ), 0);
+    await tester.pumpWidget(
+      MaterialApp(home: AudioPlayerPage.offline(playback, contentId)),
+    );
+    await tester.pumpAndSettle();
+    try {
+      final playerList = tester.widget<ListView>(find.byType(ListView));
+      final pause = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == '一時停止',
+      );
+      final pauseButton = tester.widget<IconButton>(pause);
+      final slider = find.byType(Slider);
+      for (var i = 1; i <= 10; i++) {
+        playback.progress.value = (
+          position: Duration(milliseconds: 15000 + i * 500),
+          buffered: const Duration(seconds: 40),
+        );
+        await tester.pump();
+        expect(tester.widget<Slider>(slider).value, 15000 + i * 500);
+        expect(
+          tester.widget<ListView>(find.byType(ListView)),
+          same(playerList),
+        );
+        expect(tester.widget<IconButton>(pause), same(pauseButton));
+      }
+      expect(tester.widget<Slider>(slider).secondaryTrackValue, 40000);
+      tester.widget<Slider>(slider).onChanged!(24000);
+      await tester.pump();
+      expect(tester.widget<Slider>(slider).value, 24000);
+      expect(tester.widget<ListView>(find.byType(ListView)), same(playerList));
+
+      tester.widget<Slider>(slider).onChangeEnd!(24000);
+      await tester.pump();
+      expect(playback.position, const Duration(seconds: 24));
+      await playback.pause();
+      await tester.pump();
+      expect(find.byTooltip('再生'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      playback.dispose();
+    }
+  });
+
   setUpAll(loadPreviewFont);
   for (final width in [320.0, 390.0, 430.0, 768.0]) {
     for (final scale in [1.0, 1.3, 2.0]) {

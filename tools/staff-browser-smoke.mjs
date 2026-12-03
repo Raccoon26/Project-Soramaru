@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import {spawn} from 'node:child_process';
-import {mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {fileURLToPath,URL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -16,6 +16,7 @@ const linux=process.platform==='linux'?['--disable-dev-shm-usage','--password-st
 const launch=spawn(browser,['--headless','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
   '--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update',
   ...linux,`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
+const closed=new Promise(resolve=>launch.once('close',resolve));
 let launchFailure=null,stderr='',reportedPort=null;
 launch.on('error',error=>{launchFailure=error;});
 launch.stderr.setEncoding('utf8');
@@ -217,4 +218,6 @@ try {
 } finally {
   for(const ws of connections) ws.close();
   launch.kill();
+  await closed;
+  await rm(profile,{recursive:true,force:true,maxRetries:5});
 }

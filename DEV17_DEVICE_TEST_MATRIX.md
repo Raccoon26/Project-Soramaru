@@ -14,3 +14,8 @@ DEV-16에서 이 표의 실기기 항목은 미실행이다. 모델과 OS, 테�
 | 속도·저장·전력 | 개발 프로파일, 30분 재생 및 업로드 병행 | Instruments, 30분 재생 및 업로드 병행 | 성능·메모리 최고치·발열·배터리와 재접속 지표 기록, 누수·재생 중단 없음 |
 | 개인정보·스토어 | Data safety, APK 권한, 기기 변경·백업 복원 및 외부 HTTPS 삭제 | Privacy Report, 앱 내부 삭제, 캡처·앱 스위처와 Keychain | 삭제·세션 철회·재설치 시 남은 자격과 데이터가 다른 계정에 노출되지 않음 |
 | 관리자 | Chrome과 실제 FIDO2 키 또는 승인된 동기화 패스키 | Safari와 실제 패스키, 별도 운영 호스트 승인 후 | HTTPS Origin/RP 일치, 두 사람 승인, 키 철회 및 복구 증거 |
+
+
+## DEV-17 실행 결과
+
+[iPhone 시험](IPHONE_REAL_DEVICE_TEST_REPORT.md) · [플랫폼 시험](CROSS_PLATFORM_DEVICE_TEST_REPORT.md) · [기기 성능 및 전력](IPHONE_PERFORMANCE_REPORT.md)

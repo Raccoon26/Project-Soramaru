@@ -196,3 +196,10 @@ F04의 자체 사진 재첨부와 F06/F07A 검색, C08/C09/C10의 앨범, M07/M0
 ## DEV-15 증거 연결
 
 COST-01·COST-08·COST-10의 규모별 수요와 동일 조건 계측은 [통합 비용](INTEGRATED_COST_MODEL.md)과 [부하 시험](LOAD_TEST_REPORT.md), SEC-08·SEC-09의 계정/권리 재차단은 [복구 시험](DISASTER_RECOVERY_TEST_REPORT.md)에 있다. COST-06은 현재 인증 Worker Range와 R2 직접 발급 실패 경계를 연결한다. 단기 보호 직접 접근 운영은 공급자·키·권리 승인 검증에 남겨 둔다.
+
+
+## DEV-17 증거 연결
+
+ENV-11의 플랫폼별 빌드와 실행은 [기기 보고](CROSS_PLATFORM_DEVICE_TEST_REPORT.md), AUDIO-10의 네이티브 채널은 [호환성 보고](IOS_NATIVE_COMPATIBILITY_REPORT.md), TECH-03·SEC-08·SEC-09의 시험 근거와 운영 잔여는 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 연결한다.
+
+AUDIO-01~05와 COST-05·COST-06의 로컬 성능 증거에 피드 복귀 갱신, 음원 구간 연결 재사용, 재생 UI의 위젯 빌드 계측을 추가했다. DEV-02의 실기기 Profile·배터리 검증은 남았다. [성능 시험](IPHONE_PERFORMANCE_REPORT.md)

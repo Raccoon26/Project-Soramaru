@@ -7,9 +7,7 @@ import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  #if DEBUG
   private let studioAudio = StudioAudio()
-  #endif
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -32,10 +30,8 @@ import UniformTypeIdentifiers
           else { result(FlutterError(code: "settings_unavailable", message: nil, details: nil)) }
         }
       }
-    #if DEBUG
     FlutterMethodChannel(name: "dev.soramaru/studio-audio", binaryMessenger: engineBridge.applicationRegistrar.messenger())
-      .setMethodCallHandler { [weak self] call, result in self?.studioAudio.handle(call, result) }
-    #endif
+      .setMethodCallHandler { [studioAudio] call, result in studioAudio.handle(call, result) }
     let network = NWPathMonitor()
     network.start(queue: DispatchQueue(label: "dev.soramaru.offline"))
     let offline = FlutterMethodChannel(
@@ -122,8 +118,7 @@ import UniformTypeIdentifiers
   }
 }
 
-#if DEBUG
-private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
+final class StudioAudio: NSObject, UIDocumentPickerDelegate {
   private var recorder: AVAudioRecorder?
   private var source: URL?
   private var reply: FlutterResult?
@@ -176,7 +171,10 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
           let file = self.temporary()
           do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            let bluetooth: AVAudioSession.CategoryOptions
+            if #available(iOS 26.0, *) { bluetooth = .allowBluetoothHFP }
+            else { bluetooth = .allowBluetooth }
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, bluetooth])
             try session.setActive(true)
             let device = try AVAudioRecorder(url: file, settings: Self.settings(quality, rate: 48000, channels: 1))
             device.isMeteringEnabled = true
@@ -186,15 +184,22 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
             result(nil)
           } catch {
             try? FileManager.default.removeItem(at: file)
-            try? AVAudioSession.sharedInstance().setActive(false)
+            self.deactivateRecordingSession()
             result(self.error("studio_audio"))
           }
         }
       }
     case "pause": recorder?.pause(); result(nil)
     case "resume":
-      guard recorder?.record() == true else { return result(error("studio_audio")) }
-      result(nil)
+      guard let recorder else { return result(error("studio_audio")) }
+      do {
+        try AVAudioSession.sharedInstance().setActive(true)
+        guard recorder.record() else { throw StudioFailure.operation }
+        result(nil)
+      } catch {
+        deactivateRecordingSession()
+        result(self.error("studio_audio"))
+      }
     case "meter":
       recorder?.updateMeters()
       let peak = Double(recorder?.peakPower(forChannel: 0) ?? -160)
@@ -205,7 +210,7 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
       device.stop()
       recorder = nil
       source = nil
-      try? AVAudioSession.sharedInstance().setActive(false)
+      deactivateRecordingSession()
       result(["path": path.path, "durationMs": millis])
     case "discard": discard(); result(nil)
     case "openLink":
@@ -221,7 +226,7 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
       }
       reply = result
       pickerQuality = quality
-      pickerLimit = options["limitMs"] as? Int ?? 1_440_000
+      pickerLimit = min(5_400_000, options["limitMs"] as? Int ?? 1_440_000)
       let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.audio], asCopy: false)
       picker.delegate = self
       activePicker = picker
@@ -234,6 +239,10 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
     FlutterError(code: code, message: "Audio operation failed", details: nil)
   }
 
+  private func deactivateRecordingSession() {
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
   private func discard() {
     versionLock.lock()
     cancellationVersion += 1
@@ -243,11 +252,13 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
     activePicker?.dismiss(animated: false)
     activePicker = nil
     pending?([[String: Any]]())
-    recorder?.stop()
-    recorder = nil
+    if let device = recorder {
+      device.stop()
+      recorder = nil
+      deactivateRecordingSession()
+    }
     if let source { try? FileManager.default.removeItem(at: source) }
     source = nil
-    try? AVAudioSession.sharedInstance().setActive(false)
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
@@ -268,36 +279,8 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
       defer { if access { input.stopAccessingSecurityScopedResource() } }
       var files: [URL] = []
       do {
-        let size = try input.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        guard (1...268_435_456).contains(size) else { throw StudioFailure.operation }
-        let audio = try AVAudioFile(forReading: input)
-        let format = audio.processingFormat
-        let rate = format.sampleRate
-        guard [44100.0, 48000.0].contains(rate), (1...2).contains(format.channelCount),
-          audio.length > 0, Double(audio.length) * 1000 / rate <= Double(limit),
-          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192) else { throw StudioFailure.operation }
-        let framesPerClip = AVAudioFramePosition(rate * 24 * 60)
-        var parts: [[String: Any]] = []
-        while audio.framePosition < audio.length {
-          let start = audio.framePosition
-          let end = min(audio.length, start + framesPerClip)
-          let path = self.temporary()
-          files.append(path)
-          do {
-            let output = try AVAudioFile(forWriting: path,
-              settings: Self.settings(quality, rate: rate, channels: format.channelCount),
-              commonFormat: format.commonFormat, interleaved: format.isInterleaved)
-            while audio.framePosition < end {
-              guard self.version == requestVersion else { throw StudioFailure.operation }
-              try audio.read(into: buffer, frameCount: AVAudioFrameCount(min(8192, end - audio.framePosition)))
-              guard buffer.frameLength > 0 else { throw StudioFailure.operation }
-              try output.write(from: buffer)
-            }
-          }
-          let bytes = try path.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-          guard (1...26_214_400).contains(bytes) else { throw StudioFailure.operation }
-          parts.append(["path": path.path, "durationMs": Int(Double(end - start) * 1000 / rate)])
-        }
+        let parts = try Self.encode(input, quality: quality, limit: limit,
+          makeOutput: { self.temporary() }, isCurrent: { self.version == requestVersion }, files: &files)
         DispatchQueue.main.async {
           guard self.version == requestVersion else {
             files.forEach { try? FileManager.default.removeItem(at: $0) }
@@ -317,11 +300,47 @@ private final class StudioAudio: NSObject, UIDocumentPickerDelegate {
     }
   }
 
+  static func encode(_ input: URL, quality: Int, limit: Int,
+    makeOutput: () -> URL, isCurrent: () -> Bool, files: inout [URL]
+  ) throws -> [[String: Any]] {
+    let size = try input.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    guard (1...268_435_456).contains(size) else { throw StudioFailure.operation }
+    let audio = try AVAudioFile(forReading: input)
+    let format = audio.processingFormat
+    let rate = format.sampleRate
+    guard [44100.0, 48000.0].contains(rate), (1...2).contains(format.channelCount),
+      audio.length > 0, Double(audio.length) * 1000 / rate <= Double(limit),
+      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192) else { throw StudioFailure.operation }
+    let framesPerClip = AVAudioFramePosition(rate * 24 * 60)
+    var parts: [[String: Any]] = []
+    while audio.framePosition < audio.length {
+      let start = audio.framePosition
+      let end = min(audio.length, start + framesPerClip)
+      let path = makeOutput()
+      files.append(path)
+      do {
+        let output = try AVAudioFile(forWriting: path,
+          settings: Self.settings(quality, rate: rate, channels: format.channelCount),
+          commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+        while audio.framePosition < end {
+          guard isCurrent() else { throw StudioFailure.operation }
+          try audio.read(into: buffer, frameCount: AVAudioFrameCount(min(8192, end - audio.framePosition)))
+          guard buffer.frameLength > 0 else { throw StudioFailure.operation }
+          try output.write(from: buffer)
+        }
+      }
+      let bytes = try path.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+      guard (1...26_214_400).contains(bytes) else { throw StudioFailure.operation }
+      parts.append(["path": path.path, "durationMs": Int(Double(end - start) * 1000 / rate)])
+    }
+    return parts
+  }
+
   private static func settings(_ quality: Int, rate: Double, channels: AVAudioChannelCount) -> [String: Any] {
     [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate,
-      AVNumberOfChannelsKey: channels, AVEncoderBitRateKey: 1000 * quality]
+      AVNumberOfChannelsKey: channels, AVEncoderBitRateKey: 1000 * quality,
+      AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_Constant]
   }
 
   private enum StudioFailure: Error { case operation }
 }
-#endif

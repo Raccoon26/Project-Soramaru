@@ -211,22 +211,55 @@ class LoopbackMembership
       uri: _worker.replace(
         path: '/v1/audio/$track/${download ? 'download' : 'stream'}',
       ),
-      headers: {'Authorization': 'Bearer $token', 'X-App-Session': session},
+      headers: {
+        'Authorization': 'Bearer $token',
+        'X-App-Session': session,
+        ..._connectionHeaders,
+      },
     );
   }
 
   LoopbackMembership(String host)
     : _worker = Uri(scheme: 'http', host: host, port: 8787),
-      _firebase = Uri(scheme: 'http', host: host, port: 9099) {
+      _firebase = Uri(scheme: 'http', host: host, port: 9099),
+      _connectionHeaders = const {},
+      _transport = IoApiTransport(const Duration(seconds: 8)) {
     if (!kDebugMode ||
         !const {'localhost', '127.0.0.1', '10.0.2.2', '::1'}.contains(host)) {
       throw ArgumentError('Local debug membership origin required');
     }
   }
 
+  LoopbackMembership.iosDevice(String host, SecurityContext context, String key)
+    : _worker = Uri.https('$host:9443'),
+      _firebase = Uri.https('$host:9443'),
+      _connectionHeaders = {'X-Soramaru-Device-Key': key},
+      _transport = IoApiTransport(
+        const Duration(seconds: 8),
+        securityContext: context,
+        defaultHeaders: {'X-Soramaru-Device-Key': key},
+      ) {
+    final ip = InternetAddress.tryParse(host);
+    if (!kDebugMode ||
+        defaultTargetPlatform != TargetPlatform.iOS ||
+        ip == null ||
+        ip.type != InternetAddressType.IPv4 ||
+        ip.address != host ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
+      throw ArgumentError('Invalid iOS development relay configuration');
+    }
+    final [first, second, ...] = ip.rawAddress;
+    if (!(first == 10 ||
+        first == 172 && second >= 16 && second <= 31 ||
+        first == 192 && second == 168)) {
+      throw ArgumentError('Private iOS development relay address required');
+    }
+  }
+
   final Uri _worker;
   final Uri _firebase;
-  final _transport = IoApiTransport(const Duration(seconds: 8));
+  final Map<String, String> _connectionHeaders;
+  final IoApiTransport _transport;
 
   Future<Json> _send(
     Uri uri,

@@ -22,7 +22,8 @@ const otherMail='fixture-'+globalThis.crypto.randomUUID()+'@example.invalid';
 const artistMail='fixture-'+globalThis.crypto.randomUUID()+'@example.invalid';
 const password='Synthetic-'+random();
 const timer=globalThis.AbortSignal;
-const slot=globalThis.crypto.randomUUID();
+const slot=process.env.SORAMARU_TEST_SLOT;
+if (!slot || !/^[a-f0-9-]{36}$/.test(slot)) throw new Error('Expected an isolated test slot from npm run test:membership');
 
 async function ask(url,init) {
   const response=await fetch(url,{...init,signal:timer.timeout(12000)});
@@ -66,7 +67,6 @@ try {
 }
 finally { await dbServer.dispose(); }
 process.env.SORAMARU_RUNTIME='test';
-process.env.SORAMARU_TEST_SLOT=slot;
 process.env.SORAMARU_LOCAL_AUTH_KEY=globalThis.Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString('hex');
 
 const worker=await createServer({root:fileURLToPath(new URL('../',import.meta.url)),server:{host:'127.0.0.1',port:0},clearScreen:false});

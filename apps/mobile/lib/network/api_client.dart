@@ -63,10 +63,15 @@ abstract interface class ApiTransport {
 }
 
 class IoApiTransport implements ApiTransport {
-  IoApiTransport(this.timeout)
-    : _client = (HttpClient()..connectionTimeout = timeout);
+  IoApiTransport(
+    this.timeout, {
+    SecurityContext? securityContext,
+    this._defaultHeaders = const {},
+  }) : _client = (HttpClient(context: securityContext)
+         ..connectionTimeout = timeout);
   final Duration timeout;
   final HttpClient _client;
+  final Map<String, String> _defaultHeaders;
 
   @override
   Future<ApiReply> get(Uri uri, {String? token}) =>
@@ -128,6 +133,7 @@ class IoApiTransport implements ApiTransport {
       outgoing.headers.set('accept', 'application/json');
       if (token != null) outgoing.headers.set('authorization', 'Bearer $token');
       headers.forEach(outgoing.headers.set);
+      _defaultHeaders.forEach(outgoing.headers.set);
       if (uploadStream != null && uploadLength != null) {
         outgoing.headers.contentType = ContentType.parse(uploadMime);
         outgoing.contentLength = uploadLength;

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,12 +41,21 @@ class _MembershipPreviewState extends State<MembershipPreview>
         ? '10.0.2.2'
         : '127.0.0.1';
     try {
+      const deviceHost = String.fromEnvironment('DEV_IOS_DEVICE_HOST');
+      const deviceKey = String.fromEnvironment('DEV_IOS_DEVICE_KEY');
+      const deviceCertificate = String.fromEnvironment('DEV_IOS_DEVICE_CERT');
+      final deviceContext = deviceHost.isEmpty
+          ? null
+          : _deviceSecurityContext(deviceCertificate);
+      final gateway = deviceContext == null
+          ? LoopbackMembership(setting.isEmpty ? defaultHost : setting)
+          : LoopbackMembership.iosDevice(deviceHost, deviceContext, deviceKey);
       final drafts = DraftRepository.local();
       _drafts = drafts;
       final studio = StudioVault(drafts);
       _studio = studio;
       final value = MembershipController(
-        LoopbackMembership(setting.isEmpty ? defaultHost : setting),
+        gateway,
         OSVault(),
         purgeDrafts: (owner) async {
           await studio.purge(owner);
@@ -61,15 +72,38 @@ class _MembershipPreviewState extends State<MembershipPreview>
         final downloads = Downloads(
           value,
           OfflineStorage.local(drafts.database),
+          securityContext: deviceContext,
         );
         _downloads = downloads;
-        _audio = AudioPlayback(value, drafts, downloads: downloads);
+        _audio = AudioPlayback(
+          value,
+          drafts,
+          downloads: downloads,
+          securityContext: deviceContext,
+        );
         WidgetsBinding.instance.addObserver(this);
       }
       unawaited(value.restore());
     } on ArgumentError {
       return;
+    } on FormatException {
+      return;
+    } on TlsException {
+      return;
     }
+  }
+
+  SecurityContext _deviceSecurityContext(String certificate) {
+    // The Flutter SDK's TLS loader expects a PEM or PKCS#12 container.
+    final der = base64Decode(certificate);
+    final lines = RegExp('.{1,64}')
+        .allMatches(base64Encode(der))
+        .map((line) => line[0])
+        .join('\n');
+    final pem =
+        '-----BEGIN CERTIFICATE-----\n$lines\n-----END CERTIFICATE-----\n';
+    return SecurityContext(withTrustedRoots: false)
+      ..setTrustedCertificatesBytes(utf8.encode(pem));
   }
 
   @override
