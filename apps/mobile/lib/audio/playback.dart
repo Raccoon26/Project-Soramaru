@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart' as system;
@@ -10,7 +11,9 @@ import 'package:just_audio/just_audio.dart' as engine;
 import '../community/drafts.dart';
 import '../membership/controller.dart';
 import '../membership/gateway.dart';
+import '../membership/preview_mode.dart';
 import 'downloads.dart';
+import 'device_audio_source.dart';
 
 typedef AudioTrack = ({String id, String title, int durationMs, int version});
 typedef AudioTitle = ({
@@ -19,6 +22,7 @@ typedef AudioTitle = ({
   String? coverId,
   List<AudioTrack> tracks,
 });
+typedef AudioProgress = ({Duration position, Duration buffered});
 
 enum RepeatAudio { off, track, queue }
 
@@ -39,48 +43,62 @@ enum PlaybackPhase {
 final audioPlaybackProvider = Provider<AudioPlayback?>((ref) => null);
 
 class AudioPlayback extends ChangeNotifier {
-  AudioPlayback(this._member, this._store, {this.downloads})
-    : _player = engine.AudioPlayer(
-        useProxyForRequestHeaders: false,
-        handleInterruptions: false,
-        handleAudioSessionActivation: false,
-        audioLoadConfiguration: const engine.AudioLoadConfiguration(
-          androidLoadControl: engine.AndroidLoadControl(
-            minBufferDuration: Duration(seconds: 8),
-            maxBufferDuration: Duration(seconds: 30),
-            bufferForPlaybackDuration: Duration(milliseconds: 900),
-            bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
-            targetBufferBytes: 1024 * 1024,
-          ),
-          darwinLoadControl: engine.DarwinLoadControl(
-            preferredForwardBufferDuration: Duration(seconds: 24),
-          ),
-        ),
-      ) {
+  AudioPlayback(
+    this._member,
+    this._store, {
+    this.downloads,
+    SecurityContext? securityContext,
+  }) : _deviceClient =
+           (kDebugMode || membershipPreviewEnabled) && securityContext != null
+           ? (HttpClient(context: securityContext)
+               ..connectionTimeout = const Duration(seconds: 8))
+           : null,
+       _player = engine.AudioPlayer(
+         useProxyForRequestHeaders: false,
+         handleInterruptions: false,
+         handleAudioSessionActivation: false,
+         audioLoadConfiguration: const engine.AudioLoadConfiguration(
+           androidLoadControl: engine.AndroidLoadControl(
+             minBufferDuration: Duration(seconds: 8),
+             maxBufferDuration: Duration(seconds: 30),
+             bufferForPlaybackDuration: Duration(milliseconds: 900),
+             bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+             targetBufferBytes: 1024 * 1024,
+           ),
+           darwinLoadControl: engine.DarwinLoadControl(
+             preferredForwardBufferDuration: Duration(seconds: 24),
+           ),
+         ),
+       ) {
     _member.addListener(_accountChanged);
     _listeners.addAll([
       _player.playerStateStream.listen(_engineState),
       _player.errorStream.listen((_) => _recover()),
+      _player.bufferedPositionStream.listen((value) {
+        if (_disposed || _switching || _current == null) return;
+        _progress.value = (position: position, buffered: value);
+      }),
       _player
           .createPositionStream(
             steps: 1000,
             minPeriod: const Duration(milliseconds: 500),
+            maxPeriod: const Duration(milliseconds: 500),
           )
           .listen((value) {
             final track = _current;
-            if (track == null || _switching) return;
+            if (_disposed || track == null || _switching) return;
             if (_localSource &&
                 downloads?.isPlayable(track.id, track.version) != true) {
               _problem(const MembershipFailure('not_found', 404));
               return;
             }
             _position = value;
-            _emit();
           }),
     ]);
   }
 
   final Downloads? downloads;
+  final HttpClient? _deviceClient;
   bool _localSource = false;
   final MembershipController _member;
   final DraftRepository _store;
@@ -98,7 +116,10 @@ class AudioPlayback extends ChangeNotifier {
   int _index = 0;
   bool _switching = false, _sourceReady = false, _recovering = false;
   bool _wantPlay = false, _resumeAfterInterruption = false, _disposed = false;
-  Duration _position = Duration.zero;
+  final _progress = ValueNotifier<AudioProgress>((
+    position: Duration.zero,
+    buffered: Duration.zero,
+  ));
   String? _failure;
   double _speed = 1;
   RepeatAudio _repeat = RepeatAudio.off;
@@ -109,9 +130,12 @@ class AudioPlayback extends ChangeNotifier {
   AudioTrack? get track => _current;
   AudioTrack? get _current => _title?.tracks[_order[_index]];
   PlaybackPhase get phase => _phase;
-  Duration get position => _position;
+  ValueListenable<AudioProgress> get progress => _progress;
+  Duration get position => _progress.value.position;
+  set _position(Duration value) =>
+      _progress.value = (position: value, buffered: _player.bufferedPosition);
   Duration get duration => Duration(milliseconds: _current?.durationMs ?? 0);
-  Duration get buffered => _player.bufferedPosition;
+  Duration get buffered => _progress.value.buffered;
   String? get failure => _failure;
   double get speed => _speed;
   RepeatAudio get repeat => _repeat;
@@ -236,16 +260,21 @@ class AudioPlayback extends ChangeNotifier {
           _position = Duration(milliseconds: saved);
         }
       }
+      final source = _deviceClient != null && local == null
+          ? DeviceAudioSource(connection, _deviceClient, () => _valid(epoch))
+          : engine.AudioSource.uri(connection.uri, headers: connection.headers);
       await _player
-          .setAudioSource(
-            engine.AudioSource.uri(connection.uri, headers: connection.headers),
-            initialPosition: _position,
-          )
+          .setAudioSource(source, initialPosition: position)
           .timeout(const Duration(seconds: 15));
       if (!_valid(epoch)) return;
       _sourceReady = true;
       await _player.setSpeed(_speed);
+      if (!_valid(epoch)) return;
       _switching = false;
+      _progress.value = (
+        position: position,
+        buffered: _player.bufferedPosition,
+      );
       if (_wantPlay && await session.setActive(true) && _valid(epoch)) {
         _beginPlaying();
       } else if (_valid(epoch)) {
@@ -373,7 +402,7 @@ class AudioPlayback extends ChangeNotifier {
     final at = _epoch;
     return _run(() async {
       if (!_valid(at)) return;
-      if (offset < 0 && _position.inSeconds >= 3) {
+      if (offset < 0 && position.inSeconds >= 3) {
         await _seek(Duration.zero);
         return;
       }
@@ -530,7 +559,7 @@ class AudioPlayback extends ChangeNotifier {
     final current = _current;
     final owner = _owner;
     if (current == null || owner == null || !_valid(_epoch)) return;
-    final value = _position.inMilliseconds;
+    final value = position.inMilliseconds;
     if (!completed && value < 3000) return;
     await _store
         .saveAudioPosition(
@@ -662,7 +691,7 @@ class AudioPlayback extends ChangeNotifier {
           _ => system.AudioProcessingState.ready,
         },
         playing: visible && _wantPlay,
-        updatePosition: _position,
+        updatePosition: position,
         bufferedPosition: _player.bufferedPosition,
         speed: _speed,
         queueIndex: current == null ? null : _order[_index],
@@ -689,6 +718,8 @@ class AudioPlayback extends ChangeNotifier {
     }
     _system?.mediaItem.add(null);
     _system?.playbackState.add(system.PlaybackState());
+    _deviceClient?.close(force: true);
+    _progress.dispose();
     unawaited(_player.dispose());
     super.dispose();
   }

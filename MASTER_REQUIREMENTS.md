@@ -197,3 +197,8 @@ NOTIF-01~05 및 MORE-01~05를 기반으로 수신자별 알림 가시성, 기기
 ## DEV-16 증거
 
 125개 ID의 관련 화면·구현·시험·실기기 및 승인 상태는 [최종 요구사항 감사](FINAL_REQUIREMENTS_AUDIT.md)에서 확인한다. 요구 사항과 운영 승인 단계는 원래 추적표에 보존한다.
+
+
+## DEV-17 플랫폼 검증 증거
+
+125개 ID를 유지한다. ENV-11과 AUDIO-10의 Mac 및 네이티브 확인을 [빌드 보고](RELEASE_BUILD_REPORT.md)와 [네이티브 보고](IOS_NATIVE_COMPATIBILITY_REPORT.md)에 연결한다. MEMBER·AUDIO·SEC 항목의 실제 기기 결과는 [실기기 보고](IPHONE_REAL_DEVICE_TEST_REPORT.md)를 따른다.

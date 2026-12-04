@@ -13,3 +13,10 @@
 | 권리 | R01 정식 이름·브랜딩, R02 아티스트 이름·초상·음성·공식 계정, R03 로고·스탬프·보호 자산, R04 공식 콘텐츠·공유, R05 외부 링크·운영 정보 | 원 권리자와 운영 책임자 | [권리 상태](RIGHTS_STATUS.md)의 증빙과 허용 범위 서면 승인 |
 
 운영 인프라·과금·시장 공개에 대한 작업 승인은 따로 받는다. 기술 상태와 GitHub 병합은 [프로젝트 상태](PROJECT_STATUS.md)에서 확인한다.
+
+
+## DEV-17 남은 조건
+
+합성 네트워크·기기와 운영 자격의 현재 상태는 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 기록한다. 운영 HTTPS와 공급자 검증은 [운영 활성화 계획](PRODUCTION_ACTIVATION_GUIDE.md)에 연결한다.
+
+코드 통합 차단 조건은 변경과 관련된 로컬 회귀, 실제 iPhone 핵심 기능, 미해결 P0/P1, 보안 검사, 문서, PR 최신 SHA의 필수 CI와 저장소 보호 조건이다. 나머지 iOS 실기기 및 Android 실기기는 각 플랫폼 출시 전 조건에 유지한다. [코드 통합 재개](DEV17_RESUME_CHECKPOINT.md) · [출시 체크리스트](RELEASE_CHECKLIST.md)

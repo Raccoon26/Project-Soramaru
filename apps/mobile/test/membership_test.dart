@@ -14,10 +14,12 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import 'package:bootstrap/membership/gateway.dart';
+import 'package:bootstrap/membership/preview.dart';
 import 'package:bootstrap/membership/screens.dart';
 import 'package:bootstrap/navigation/navigation_app.dart';
 import 'package:bootstrap/navigation/session.dart';
 import 'package:bootstrap/ui/design.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -194,6 +196,21 @@ Future<void> tapVisible(WidgetTester tester, String label) async {
 }
 
 void main() {
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('membership preview starts with native audio on $platform', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await tester.pumpWidget(const MembershipPreview());
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   test(
     'provider action-code expiry and sign-in enumeration have stable messages',
     () {

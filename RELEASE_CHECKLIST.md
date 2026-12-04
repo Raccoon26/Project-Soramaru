@@ -115,3 +115,14 @@ DEV-00에서 배포 및 스토어 등록을 수행하지 않는다. 아래는 DE
 - [ ] [출시 차단 목록](RELEASE_BLOCKERS.md)의 기술·기기·운영 공급자·권리와 정책 조건을 확인한다.
 - [ ] [Mac 인수인계](DEV17_MAC_HANDOVER.md)와 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)의 실제 검증과 iOS/Android 배포용 서명을 확인한다.
 - [ ] [최신 스토어 정책](STORE_COMPLIANCE_GUIDE.md)에 따라 SDK Privacy Report, Google Play Data safety, 실제 HTTPS 삭제 URL, 연령 등급, 심사 접근 계정과 운영 연락처를 승인 후 준비한다.
+
+
+## DEV-17 플랫폼 증거
+
+[기기 설치·권한·접근성](IPHONE_REAL_DEVICE_TEST_REPORT.md) · [배터리·장시간 시험](IPHONE_PERFORMANCE_REPORT.md) · [서명·빌드·CI](RELEASE_BUILD_REPORT.md)
+
+- [x] 코드 통합용 실제 iPhone 시작, 세션·계정 격리, 5탭과 스크롤 유지, 플레이어 탐색·탭 이동, 잠금과 시스템 제어를 확인했다.
+- [ ] 코드 통합 시 최신 PR 헤드의 필수 CI·실제 보호 및 리뷰 조건과 최종 main CI를 확인한다. 실제 GitHub 이력을 인수 증거로 보존한다.
+- [ ] iOS 출시 전에 나머지 사진 선택기·HEIC·OS 권한, 발행·RADIO 장시간, 오프라인과 권리 변경, 계정 등록·삭제, 딥링크, VoiceOver, 전력과 실제 푸시를 검증한다.
+- [ ] Android 실기기는 `PENDING — BEFORE ANDROID RELEASE`로 유지한다.
+- [ ] 운영 자격·비용·실제 전달, R01~R05 권리와 정책·출시 서명·배포 승인까지 증거를 확보한다.

@@ -228,6 +228,7 @@ class _NavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
+    identifier: 'soramaru.tab.${item.name}',
     selected: selected,
     button: true,
     label: unread > 0 ? '${item.label}、未読$unread件' : item.label,

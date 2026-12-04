@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -28,6 +29,9 @@ class ForumFixture extends Fixture {
   final posts = <Json>[];
   final submitted = <String>[];
   bool failWrite = false;
+  bool failFeed = false;
+  int feedRequests = 0;
+  Future<void>? feedDelay;
 
   @override
   Future<Json> api(
@@ -40,6 +44,9 @@ class ForumFixture extends Fixture {
   }) async {
     final uri = Uri.parse(path);
     if (uri.path == '/v1/posts' && method == 'GET') {
+      feedRequests++;
+      await feedDelay;
+      if (failFeed) throw const MembershipFailure('unavailable', 503);
       return {'items': posts, 'pinned': [], 'nextCursor': null};
     }
     if (uri.path == '/v1/posts' && method == 'POST') {
@@ -189,6 +196,79 @@ void main() {
       }
     },
   );
+
+  testWidgets('resumed feed stays visible while a single refresh runs', (
+    tester,
+  ) async {
+    final gateway = ForumFixture()
+      ..posts.add({
+        'id': entry,
+        'body': '春の便り',
+        'nickname': '青いノート',
+        'authorId': owner,
+        'category': 'member',
+        'tags': <Json>[],
+        'createdAt': 1800000000000,
+        'version': 1,
+      });
+    gateway.profile['id'] = owner;
+    final account = MembershipController(gateway, Vault());
+    final drafts = DraftRepository(
+      DraftDatabase(NativeDatabase.memory()),
+      Keys(),
+    );
+    await account.restore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          membershipProvider.overrideWithValue(account),
+          demoSessionProvider.overrideWith(() => EmulatorIdentity(account)),
+          draftRepositoryProvider.overrideWithValue(drafts),
+        ],
+        child: const NavigationApp(),
+      ),
+    );
+    try {
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), mailbox);
+      await tester.enterText(fields.at(1), samplePassword);
+      await tapVisible(tester, 'ログイン');
+      expect(find.text('春の便り'), findsOneWidget);
+      expect(gateway.feedRequests, 1);
+
+      final pending = Completer<void>();
+      gateway.feedDelay = pending.future;
+      for (var i = 0; i < 2; i++) {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+      }
+      expect(find.text('春の便り'), findsOneWidget);
+      expect(gateway.feedRequests, 2);
+
+      gateway.posts.single['body'] = '夏の便り';
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('春の便り'), findsNothing);
+      expect(find.text('夏の便り'), findsOneWidget);
+
+      gateway.failFeed = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('夏の便り'), findsNothing);
+      expect(find.text('再試行'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      account.dispose();
+      await tester.runAsync(drafts.close);
+    }
+  });
 
   const capture = bool.fromEnvironment('DEV05_CAPTURE');
   for (final width in [320.0, 390.0, 430.0, 768.0]) {

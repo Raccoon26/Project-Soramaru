@@ -67,7 +67,7 @@
 | AUDIO-06 | 09/10 | C05 C10 | SQLite v5 복원·계정 및 파일 버전 분리·삭제 | — | 일부 검증 |
 | AUDIO-07 | 09/17 | C05 | 포커스·이어폰 연결 해제·범위 재시도 구현 확인. 실제 기기 시험 대기 | — | 일부 검증 |
 | AUDIO-08 | 11/14 | P01 O01 | 일반·관리자 거절, 승인 범위·정체성·권리 검증 | R02 R04 | 일부 검증 |
-| AUDIO-09 | 09/11 | P01 C05 | 합성 AAC-LC 코덱·크기·시간, 기기 녹음 입력 검증 대기 | R04 | 일부 검증 |
+| AUDIO-09 | 09/11/17 | P01 C05 | AAC-LC 로컬 시험과 실제 iPhone의 합성 톤 녹음·미리 듣기 96/128kbps 독립 검증 | R04 | 일부 검증 |
 | AUDIO-10 | 11/16 | P01 | 기기 인코더·로컬 합성 도구·Worker 구조 검역과 의존성 확인 | — | 검증 |
 | NOTIF-01 | 07/13 | N01 F05 | 기존 댓글·반응 이벤트, 차단 재검사, 로컬 가짜 전달 | — | 일부 검증 |
 | NOTIF-02 | 13 | N01 C11 | 로컬 공식 공용 공지·음성의 발행당 한 행. 실기기 전달은 출시 검증 | R02 R04 | 일부 검증 |
@@ -196,3 +196,10 @@ F04의 자체 사진 재첨부와 F06/F07A 검색, C08/C09/C10의 앨범, M07/M0
 ## DEV-15 증거 연결
 
 COST-01·COST-08·COST-10의 규모별 수요와 동일 조건 계측은 [통합 비용](INTEGRATED_COST_MODEL.md)과 [부하 시험](LOAD_TEST_REPORT.md), SEC-08·SEC-09의 계정/권리 재차단은 [복구 시험](DISASTER_RECOVERY_TEST_REPORT.md)에 있다. COST-06은 현재 인증 Worker Range와 R2 직접 발급 실패 경계를 연결한다. 단기 보호 직접 접근 운영은 공급자·키·권리 승인 검증에 남겨 둔다.
+
+
+## DEV-17 증거 연결
+
+ENV-11의 플랫폼별 빌드와 실행은 [기기 보고](CROSS_PLATFORM_DEVICE_TEST_REPORT.md), AUDIO-10의 네이티브 채널은 [호환성 보고](IOS_NATIVE_COMPATIBILITY_REPORT.md), TECH-03·SEC-08·SEC-09의 시험 근거와 운영 잔여는 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 연결한다.
+
+AUDIO-01~05와 COST-05·COST-06의 로컬 성능 증거에 피드 복귀 갱신, 음원 구간 연결 재사용, 재생 UI의 위젯 빌드 계측을 추가했다. DEV-02의 실제 iPhone Profile에서 시작 응답성, 탭·피드·검색을 반복 계측했다. 장시간 배터리와 실기기별 남은 검증은 시험표에 기록한다. [Profile 성능 시험](APP_PERFORMANCE_OPTIMIZATION_REPORT.md) · [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)

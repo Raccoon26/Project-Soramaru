@@ -135,3 +135,8 @@ FFmpeg 및 로컬 인증·Workers 준비 후 `node tools/audio-fixtures.mjs`로 
 ## DEV-16 최종 감사
 
 [125개 요구사항](FINAL_REQUIREMENTS_AUDIT.md), [통합 시험](FINAL_INTEGRATION_TEST_REPORT.md), [보안 감사](SECURITY_AUDIT_REPORT.md), [개인정보 감사](FINAL_PRIVACY_AUDIT.md), [API 권한](API_AUTHORIZATION_MATRIX.md), [오류와 수정](BUG_FIX_REPORT.md), [출시 차단](RELEASE_BLOCKERS.md)을 참고한다. Mac과 실제 기기 검증을 위한 [Mac 인수인계](DEV17_MAC_HANDOVER.md) 및 [기기 시험표](DEV17_DEVICE_TEST_MATRIX.md)가 있다.
+
+
+## DEV-17 Mac과 실제 플랫폼
+
+[iOS 빌드 가이드](IOS_BUILD_GUIDE.md) · [iPhone 개인 개발 설치](IPHONE_INSTALLATION_GUIDE.md) · [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)

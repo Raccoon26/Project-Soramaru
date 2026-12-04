@@ -1,0 +1,3 @@
+#include "Generated.xcconfig"
+SORAMARU_DEBUG_BUNDLE_IDENTIFIER = dev.soramaru.bootstrap
+#include? "../../../../.local/ios-debug-signing.xcconfig"

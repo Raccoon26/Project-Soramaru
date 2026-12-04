@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bootstrap/audio/device_audio_source.dart';
 import 'package:bootstrap/audio/offline_proxy.dart';
 import 'package:bootstrap/audio/offline_rights.dart';
 import 'package:bootstrap/audio/offline_storage.dart';
@@ -75,6 +76,60 @@ Future<(OfflineLease, String)> signed(
 }
 
 void main() {
+  test(
+    'media ranges reuse a connection and respect session invalidation',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final ports = <int>[];
+      final ranges = <String?>[];
+      server.listen((request) async {
+        ports.add(request.connectionInfo!.remotePort);
+        final range = request.headers.value(HttpHeaders.rangeHeader);
+        ranges.add(range);
+        final start = range == 'bytes=0-1' ? 0 : 2;
+        request.response
+          ..statusCode = HttpStatus.partialContent
+          ..headers.contentType = ContentType('audio', 'mp4')
+          ..headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-${start + 1}/4',
+          )
+          ..contentLength = 2
+          ..add([start, start + 1]);
+        await request.response.close();
+      });
+      final client = HttpClient();
+      var allowed = true;
+      final source = DeviceAudioSource(
+        (
+          uri: Uri.http('127.0.0.1:${server.port}', '/audio'),
+          headers: const {},
+        ),
+        client,
+        () => allowed,
+      );
+      try {
+        for (final offset in [0, 2]) {
+          final part = await source.request(offset, offset + 2);
+          final bytes = await part.stream.fold(
+            <int>[],
+            (all, next) => all..addAll(next),
+          );
+          expect(bytes, [offset, offset + 1]);
+          expect(part.sourceLength, 4);
+        }
+        expect(ranges, ['bytes=0-1', 'bytes=2-3']);
+        expect(ports.toSet(), hasLength(1));
+        allowed = false;
+        await expectLater(source.request(0, 2), throwsFormatException);
+        expect(ranges, hasLength(2));
+      } finally {
+        client.close(force: true);
+        await server.close(force: true);
+      }
+    },
+  );
+
   test(
     'signed lease is bound to member, installation, device session and time',
     () async {

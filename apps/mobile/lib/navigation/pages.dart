@@ -768,11 +768,14 @@ class NavigationPage extends StatelessWidget {
   );
 
   Widget _tile(Screen destination, IconData icon, {String? detail}) =>
-      ContentTile(
-        Ja.title(destination),
-        icon,
-        detail: detail,
-        onPressed: () => navigation.open<void>(Destination(destination)),
+      Semantics(
+        identifier: 'soramaru.content.${destination.name}',
+        child: ContentTile(
+          Ja.title(destination),
+          icon,
+          detail: detail,
+          onPressed: () => navigation.open<void>(Destination(destination)),
+        ),
       );
 }
 

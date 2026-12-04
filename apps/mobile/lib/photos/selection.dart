@@ -102,9 +102,16 @@ class _PhotoSelectionState extends State<PhotoSelection> {
           }
         }
       }
-    } on PlatformException {
+    } on PlatformException catch (failure) {
       if (mounted) {
-        setState(() => message = '写真またはカメラを利用できません。設定で許可をご確認のうえ、もう一度お試しください。');
+        setState(
+          () => message = switch (failure.code) {
+            'camera_access_denied' => 'カメラの使用が許可されていません。端末の設定で許可してください。',
+            'camera_access_restricted' => 'この端末ではカメラの使用が制限されています。',
+            'camera_unavailable' => 'カメラを起動できませんでした。もう一度お試しください。',
+            _ => '写真またはカメラを利用できません。設定で許可をご確認のうえ、もう一度お試しください。',
+          },
+        );
       }
     } catch (_) {
       if (mounted) setState(() => message = '写真を追加できませんでした。');

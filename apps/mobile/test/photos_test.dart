@@ -21,9 +21,10 @@ import 'package:bootstrap/ui/design.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'community_test.dart' show entry, owner;
@@ -32,6 +33,19 @@ import 'support.dart';
 
 const second = '06800000-0000-4000-8000-000000000013';
 const frame = ValueKey('photo-preview');
+
+class DeniedCameraPicker extends ImagePickerPlatform {
+  String code = 'camera_access_denied';
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    expect(source, ImageSource.camera);
+    throw PlatformException(code: code);
+  }
+}
 
 img.Image syntheticPhoto(int width, int height, {int style = 0}) {
   final raster = img.Image(width: width, height: height, numChannels: 3);
@@ -380,6 +394,54 @@ void main() {
     await tester.tap(find.text('完了'));
     await tester.pumpAndSettle();
     expect(result, [paths[0], ...paths.skip(2)]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    api.dispose();
+    account.dispose();
+    await tester.runAsync(repo.close);
+  });
+
+  testWidgets('camera errors show their corresponding recovery messages', (
+    tester,
+  ) async {
+    configureView(tester, const Size(430, 940));
+    final platform = ImagePickerPlatform.instance;
+    final picker = DeniedCameraPicker();
+    ImagePickerPlatform.instance = picker;
+    FlutterSecureStorage.setMockInitialValues({});
+    addTearDown(() {
+      ImagePickerPlatform.instance = platform;
+      FlutterSecureStorage.setMockInitialValues({});
+    });
+    final account = MembershipController(
+      PhotoFixture(img.encodeJpg(syntheticPhoto(40, 28))),
+      Vault(),
+    );
+    final repo = DraftRepository(
+      DraftDatabase(NativeDatabase.memory()),
+      Keys(),
+    );
+    final api = Community(account, repo);
+    await account.signIn(mailbox, samplePassword);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PhotoSelection(api, const SelectionRequest('draft', [], entry)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const messages = {
+      'camera_access_denied': 'カメラの使用が許可されていません。',
+      'camera_access_restricted': 'この端末ではカメラの使用が制限されています。',
+      'camera_unavailable': 'カメラを起動できませんでした。',
+      'unknown': '写真またはカメラを利用できません。',
+    };
+    for (final failure in messages.entries) {
+      picker.code = failure.key;
+      await tester.tap(find.text('カメラで撮影'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(failure.value), findsOneWidget);
+      expect(find.textContaining('0/10'), findsOneWidget);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     api.dispose();
     account.dispose();

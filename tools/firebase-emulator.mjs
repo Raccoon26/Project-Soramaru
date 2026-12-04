@@ -1,6 +1,6 @@
 import process from 'node:process';
 import { spawn } from 'node:child_process';
-import { mkdir,readFile,writeFile } from 'node:fs/promises';
+import { mkdir,readFile,rm,writeFile } from 'node:fs/promises';
 import { URL,fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { demoProject } from '../services/api/src/firebase.ts';
@@ -70,6 +70,7 @@ if (mode==='worker') {
   };
   process.on('SIGINT',stop);
   process.on('SIGTERM',stop);
+  const testSlot=mode==='test'?globalThis.crypto.randomUUID():null;
   try {
     let ready=false;
     const deadline=Date.now()+90_000;
@@ -83,7 +84,8 @@ if (mode==='worker') {
     if (mode==='start') process.exitCode=await done;
     else {
       const tester=launch('services/api/test/firebase-integration.mjs',[],{
-        cwd:fileURLToPath(repository),stdio:'inherit',env:{...process.env,FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099'},
+        cwd:fileURLToPath(repository),stdio:'inherit',env:{...process.env,FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099',
+          SORAMARU_TEST_SLOT:testSlot},
       });
       process.exitCode=await new Promise((resolve,reject)=>{
         tester.once('error',reject);
@@ -96,5 +98,6 @@ if (mode==='worker') {
     }
     stop();
     await done;
+    if (testSlot) await rm(new URL(`.local/backend/test-${testSlot}/`,repository),{recursive:true,force:true});
   }
 }

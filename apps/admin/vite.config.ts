@@ -14,7 +14,7 @@ export default defineConfig(({command,isPreview})=>{
   if(serve&&(!key||!memberKey||![key,memberKey].every(value=>/^[a-f0-9]{64}$/.test(value)))) {
     throw new Error('Use the local staff launcher');
   }
-  return {plugins:[cloudflare({remoteBindings:false,types:{generate:false},
+  return {plugins:[cloudflare({remoteBindings:false,inspectorPort:false,types:{generate:false},
     persistState:{path:fileURLToPath(new URL('../../.local/backend/'+environment,import.meta.url))},
     ...(key&&memberKey?{auxiliaryWorkers:[{devOnly:true,config:()=>({...memberConfig.worker,
       name:'soramaru-local-member',entrypoint:'../../services/api/src/local-emulator.ts',

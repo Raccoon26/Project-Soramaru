@@ -37,6 +37,7 @@ class Downloads extends ChangeNotifier {
     this.storage, {
     Future<DownloadDevice> Function()? device,
     int Function()? now,
+    this._securityContext,
   }) : device = device ?? _realDevice,
        clock = OfflineClock(
          now ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -50,6 +51,7 @@ class Downloads extends ChangeNotifier {
   final OfflineStorage storage;
   final OfflineClock clock;
   final Future<DownloadDevice> Function() device;
+  final SecurityContext? _securityContext;
   final proxy = OfflineAudioProxy();
   final _items = <String, DownloadEntry>{};
   final _keys = <String, String>{};
@@ -454,7 +456,8 @@ class Downloads extends ChangeNotifier {
           download: true,
         );
         if (!active()) return;
-        client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+        client = HttpClient(context: _securityContext)
+          ..connectionTimeout = const Duration(seconds: 8);
         _http = client;
         final request = await client.getUrl(connection.uri);
         request.followRedirects = false;

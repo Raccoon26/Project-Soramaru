@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.net.Uri
 import android.provider.Settings
 import android.content.pm.PackageManager
-import android.content.pm.ApplicationInfo
 import androidx.media3.common.util.UnstableApi
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -80,10 +79,8 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/studio-audio")
-                .setMethodCallHandler(studio::handle)
-        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/studio-audio")
+            .setMethodCallHandler(studio::handle)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.soramaru/offline")
             .setMethodCallHandler { call, result ->
                 if (call.method != "status") {
