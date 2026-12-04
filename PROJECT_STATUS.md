@@ -152,8 +152,10 @@ Cloudflare/Firebase 운영 리소스, 결제 및 실제 배포는 활성화하�
 
 Mac 체크아웃 `cb05259`에서 `dev/dev-17-platform-release-validation`로 시작했다. iPhone 17e(iOS 27.2) Simulator와 Apple Development 자격을 확인했다. 실제 iPhone 13 Pro Max(iOS 27.3)는 Device Hub의 무선 페어링으로 연결했다. [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md) · [빌드](RELEASE_BUILD_REPORT.md) · [실기기](IPHONE_REAL_DEVICE_TEST_REPORT.md)
 
-최종 소스의 Flutter 기본 시험 240건과 합성 서버 실연결 5건을 통과했다. Android Emulator에서 음성 재생 중 6초간 위젯 빌드 호출을 3,168회에서 84회로 줄였고 최종 Debug APK에서도 재현했다. 사용자가 시뮬레이터·에뮬레이터를 우선하기로 해 추가 실기기 검증을 보류한다. 실제 iPhone에서는 개발 서명 앱의 설치·로그인, 프로필·5개 탭, 잠금 중 스트리밍까지 확인했다. [성능 보고](IPHONE_PERFORMANCE_REPORT.md)
+체크포인트에서 Flutter 기본 시험 240건과 합성 서버 실연결 5건을 통과했다. Android Emulator에서 음성 재생 중 6초간 위젯 빌드 호출을 3,168회에서 84회로 줄였고 Debug APK에서도 재현했다. 이후 실제 iPhone Profile에서 XCTest 시작 응답성 5회 평균 0.862초, 탭 전환·피드·검색, 후면 카메라의 합성 사진 게시와 실제 마이크의 짧은 합성 톤 녹음을 확인했다. 이전 실기기 시험의 합성 로그인·프로필 저장·잠금 중 스트리밍 증거도 보존한다. [Profile 계측](APP_PERFORMANCE_OPTIMIZATION_REPORT.md) · [실기기 범위](IPHONE_REAL_DEVICE_TEST_REPORT.md)
 
 검증한 앱과 SDK·의존성 캐시를 보존하고 설치 압축본, 패키징 사본과 완료된 합성 시험 슬롯을 정리했다. Mac 프로젝트는 최초 31.565 GB에서 최종 28.803 GB로 줄었다. [디스크 보고](DEV17_DISK_USAGE_REPORT.md)
 
-중간 체크포인트는 DEV-17 전용 브랜치와 `main` 대상 Draft PR로 관리한다. 물리 기기 검증은 사용자 지시에 따라 보류하며, GitHub CI 결과와 재개 시 필요한 기기별 시험·로컬 산출물은 출시 준비도 문서에서 찾을 수 있다. [체크포인트와 재개 절차](FINAL_RELEASE_READINESS_REPORT.md)
+중간 체크포인트는 DEV-17 전용 브랜치와 `main` 대상 Draft PR로 관리한다. iPhone 핵심 회귀와 최종 변경의 자동 검사 증거를 확보한 뒤 리뷰와 병합 조건을 확인한다. [체크포인트와 재개 절차](FINAL_RELEASE_READINESS_REPORT.md)
+
+코드 통합 재개에서 Flutter 241건, 두 합성 계정의 실제 iPhone 프로필 격리, 5탭과 포그라운드 복귀를 확인했다. 사진 촬영은 기존 실제 기기 증거를 유지하고 카메라 오류 표시만 모의 시험으로 검증했다. 재사용 가이드는 현재 코드의 모듈 경계와 새 프로젝트에서 검증할 항목을 기록한다. 후속 30분 안정성·남은 iOS 실기기와 Android 실기기는 각 플랫폼 출시 전 범위에 유지한다. [검증 체크포인트](DEV17_RESUME_CHECKPOINT.md) · [Flutter 재사용](FLUTTER_REUSE_GUIDE.md)

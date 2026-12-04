@@ -60,3 +60,20 @@ DEV-17의 체크아웃은 한 곳이다. 대형 파일은 Android 시스템 이�
 서명 개발 앱, 비서명 iOS Release, 수정된 Simulator 앱과 최신 Android APK 2개·AAB 1개를 보존했다. 장시간 합성 WAV는 48kHz 모노 PCM과 `duration=1442`인 FFmpeg `sine` 입력으로 같은 시험 조건을 재현할 수 있다. AAC 변환 도구와 출력·Worker 검증 로그, 암호화 복원 결과, 현재 로컬 DB, 유일한 시험 증거 및 서명 파일을 보존했다. 삭제 대상의 경로별 할당량과 산출물 SHA-256은 로컬 보고 폴더에 저장했다.
 
 이후 Firebase 통합 테스트와 Chromium 스모크 테스트는 자신이 만든 시험 슬롯이나 브라우저 프로필을 종료 후 정리한다. 캐시 재사용, 설치 압축본 삭제 시점, 실행 중인 파일과 증거 보호 기준을 작업 규칙에 추가했다. [개발 규칙](AGENTS.md) · [빌드 보고](RELEASE_BUILD_REPORT.md) · [시험 보고](TEST_REPORT.md)
+
+## 2026-12-04 코드 통합 재개
+
+| 항목 | 측정 |
+|---|---:|
+| 재개 전 프로젝트 | 29,964,560 KiB · 30.684 GB |
+| 증분 빌드·시험 뒤, Android 패키징 중간 파일 정리 전 | 32,185,332 KiB · 32.958 GB |
+| 선택 정리 후 프로젝트 | 31,524,600 KiB · 32.281 GB |
+| 재개 중 확인한 삭제 할당량 | 927,820 KiB · 0.950 GB |
+| 재개 전 대비 프로젝트 순변화 | +1,560,040 KiB · +1.597 GB |
+| 같은 APFS 볼륨 여유 공간 | 재개 전 98,491,180 KiB · 최종 94,647,264 KiB |
+| 재사용 환경 | 24,470,700 KiB · 25.058 GB |
+| 현재 코드·테스트·스크립트 | 234개 · 2,056,267바이트 |
+
+재개 중 AVD Quick Boot 메모리 이미지가 1,191,348 KiB로 생성됐고, AVD 사용자 디스크와 Xcode Profile·Release 증분 작업 파일 및 실기기 XCResult가 추가됐다. 기존 AVD 부팅·앱 상태, 검증 증거와 SDK·Gradle·Pub·npm·SPM은 보존했다. 두 Android 패키징 라이브러리 663,760 KiB는 Gradle 캐시의 SHA-256 일치 사본을 확인한 뒤 제거했다. 검증된 새 파일로 교체된 Android APK와 iOS 앱 및 동일 APK 작업 사본 252,192 KiB, XCResult의 중복 내보내기 11,868 KiB를 제거했다. APFS 여유 공간은 볼륨의 동시 쓰기와 공유 블록도 반영한다.
+
+숨김 폴더를 포함한 최신 상위 30개 디렉터리와 파일, 삭제량 및 산출물 체크섬은 비공개 `.local/dev-17-preview/disk-audit/`에 보존한다. 현재 iPhone Profile 앱, 최신 비서명 iOS Release와 Android Debug·릴리스 APK·AAB는 검증된 경로에서 재사용한다. [빌드 보고](RELEASE_BUILD_REPORT.md)

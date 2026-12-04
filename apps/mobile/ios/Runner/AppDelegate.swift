@@ -121,6 +121,9 @@ import UniformTypeIdentifiers
 final class StudioAudio: NSObject, UIDocumentPickerDelegate {
   private var recorder: AVAudioRecorder?
   private var source: URL?
+  private var recordingQuality = 96
+  private var recordingLimit = 1_440_000
+  private var encodingRecording = false
   private var reply: FlutterResult?
   private weak var activePicker: UIDocumentPickerViewController?
   private var pickerQuality = 96
@@ -136,12 +139,20 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
 
   override init() {
     super.init()
-    let events = [UIApplication.didEnterBackgroundNotification, AVAudioSession.interruptionNotification]
-    observing = events.map { name in
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+    observing = [
+      NotificationCenter.default.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.recorder?.pause()
+      },
+      NotificationCenter.default.addObserver(
+        forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+      ) { [weak self] notification in
+        guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+          type == AVAudioSession.InterruptionType.began.rawValue else { return }
         self?.recorder?.pause()
       }
-    }
+    ]
   }
 
   deinit {
@@ -158,7 +169,9 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
     let quality = options["quality"] as? Int == 128 ? 128 : 96
     switch call.method {
     case "start":
-      guard recorder == nil, reply == nil else { return result(error("studio_audio")) }
+      guard recorder == nil, reply == nil, !encodingRecording else { return result(error("studio_audio")) }
+      let limit = min(1_440_000, options["limitMs"] as? Int ?? 1_440_000)
+      guard limit >= 250 else { return result(error("studio_audio")) }
       let requestVersion = version
       let permission: (@escaping (Bool) -> Void) -> Void
       if #available(iOS 17.0, *) { permission = { AVAudioApplication.requestRecordPermission(completionHandler: $0) } }
@@ -168,7 +181,7 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
           guard self.version == requestVersion else { return result(self.error("studio_audio")) }
           guard granted else { return result(self.error("microphone_denied")) }
           guard self.recorder == nil else { return result(self.error("studio_audio")) }
-          let file = self.temporary()
+          let file = self.temporary("caf")
           do {
             let session = AVAudioSession.sharedInstance()
             let bluetooth: AVAudioSession.CategoryOptions
@@ -176,11 +189,17 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
             else { bluetooth = .allowBluetooth }
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, bluetooth])
             try session.setActive(true)
-            let device = try AVAudioRecorder(url: file, settings: Self.settings(quality, rate: 48000, channels: 1))
+            let device = try AVAudioRecorder(url: file, settings: [
+              AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000,
+              AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+              AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+            ])
             device.isMeteringEnabled = true
             guard device.prepareToRecord(), device.record() else { throw StudioFailure.operation }
             self.recorder = device
             self.source = file
+            self.recordingQuality = quality
+            self.recordingLimit = limit
             result(nil)
           } catch {
             try? FileManager.default.removeItem(at: file)
@@ -205,13 +224,7 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
       let peak = Double(recorder?.peakPower(forChannel: 0) ?? -160)
       result(["level": min(1, pow(10, peak / 20)), "durationMs": Int((recorder?.currentTime ?? 0) * 1000)])
     case "stop":
-      guard let device = recorder, let path = source else { return result(error("studio_audio")) }
-      let millis = Int(device.currentTime * 1000)
-      device.stop()
-      recorder = nil
-      source = nil
-      deactivateRecordingSession()
-      result(["path": path.path, "durationMs": millis])
+      finishRecording(result)
     case "discard": discard(); result(nil)
     case "openLink":
       guard let value = options["url"] as? String, let url = URL(string: value), url.scheme == "https",
@@ -219,7 +232,7 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
         url.user == nil, url.password == nil, url.port == nil, url.fragment == nil else { return result(error("external_link")) }
       UIApplication.shared.open(url, options: [:]) { opened in result(opened ? nil : self.error("external_link")) }
     case "pick":
-      guard reply == nil, recorder == nil,
+      guard reply == nil, recorder == nil, !encodingRecording,
         let presenter = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
           .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else {
         return result(error("audio_import"))
@@ -241,6 +254,44 @@ final class StudioAudio: NSObject, UIDocumentPickerDelegate {
 
   private func deactivateRecordingSession() {
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  private func finishRecording(_ result: @escaping FlutterResult) {
+    guard let device = recorder, let raw = source else { return result(error("studio_audio")) }
+    let requestedDuration = Int(device.currentTime * 1000)
+    let (quality, limit, requestVersion) = (recordingQuality, recordingLimit, version)
+    device.stop()
+    recorder = nil
+    source = nil
+    encodingRecording = true
+    deactivateRecordingSession()
+    DispatchQueue.global(qos: .userInitiated).async {
+      defer { try? FileManager.default.removeItem(at: raw) }
+      var files: [URL] = []
+      let output: [String: Any]?
+      do {
+        let audio = try AVAudioFile(forReading: raw)
+        let capturedDuration = Int(Double(audio.length) * 1000 / audio.processingFormat.sampleRate)
+        guard capturedDuration >= 250, abs(capturedDuration - requestedDuration) <= 500,
+          self.version == requestVersion else { throw StudioFailure.operation }
+        let encoded = try Self.encode(raw, quality: quality, limit: limit,
+          makeOutput: { self.temporary() }, isCurrent: { self.version == requestVersion }, files: &files)
+        guard encoded.count == 1 else { throw StudioFailure.operation }
+        output = encoded[0]
+      } catch {
+        output = nil
+      }
+      let staged = files
+      DispatchQueue.main.async {
+        self.encodingRecording = false
+        if self.version == requestVersion, let output {
+          result(output)
+        } else {
+          staged.forEach { try? FileManager.default.removeItem(at: $0) }
+          result(self.error("studio_audio"))
+        }
+      }
+    }
   }
 
   private func discard() {

@@ -9,6 +9,7 @@ import '../ui/design.dart';
 import '../ui/feedback.dart';
 import 'controller.dart';
 import 'gateway.dart';
+import 'preview_mode.dart';
 
 enum _Mode { login, signup, reset, resetCode, newPassword, emailChange }
 
@@ -108,6 +109,7 @@ class _MembershipGateState extends State<MembershipGate> {
             throw const MembershipFailure('invalid_request');
           }
           _continue = false;
+          FocusManager.instance.primaryFocus?.unfocus();
           try {
             await account.signIn(mail, password, signup: signup);
             _passwordText.clear();
@@ -157,21 +159,26 @@ class _MembershipGateState extends State<MembershipGate> {
     TextEditingController controller,
     String label,
     bool signup,
-  ) => TextField(
-    controller: controller,
-    enabled: !_busy,
-    obscureText: !_show,
-    autocorrect: false,
-    enableSuggestions: false,
-    autofillHints: [
-      signup ? AutofillHints.newPassword : AutofillHints.password,
-    ],
-    decoration: InputDecoration(
-      labelText: label,
-      suffixIcon: IconButton(
-        tooltip: _show ? 'パスワードを隠す' : 'パスワードを表示',
-        onPressed: () => setState(() => _show = !_show),
-        icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
+  ) => Semantics(
+    identifier: controller == _confirmText
+        ? 'soramaru.auth.confirm-password'
+        : 'soramaru.auth.password',
+    child: TextField(
+      controller: controller,
+      enabled: !_busy,
+      obscureText: !_show,
+      autocorrect: false,
+      enableSuggestions: false,
+      autofillHints: [
+        signup ? AutofillHints.newPassword : AutofillHints.password,
+      ],
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: IconButton(
+          tooltip: _show ? 'パスワードを隠す' : 'パスワードを表示',
+          onPressed: () => setState(() => _show = !_show),
+          icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
+        ),
       ),
     ),
   );
@@ -199,16 +206,22 @@ class _MembershipGateState extends State<MembershipGate> {
       if (_mode == _Mode.resetCode)
         const Text('該当するアカウントがある場合は、再設定の案内が届きます。開発用コードを入力してください。'),
       AutofillGroup(
+        onDisposeAction: membershipPreviewEnabled
+            ? AutofillContextAction.cancel
+            : AutofillContextAction.commit,
         child: Column(
           children: [
             if (mail)
-              TextField(
-                controller: _emailText,
-                enabled: !_busy,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'メールアドレス'),
+              Semantics(
+                identifier: 'soramaru.auth.email',
+                child: TextField(
+                  controller: _emailText,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  autocorrect: false,
+                  decoration: const InputDecoration(labelText: 'メールアドレス'),
+                ),
               ),
             if (pw) ...[
               const SizedBox(height: Space.gap),

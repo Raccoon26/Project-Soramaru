@@ -17,6 +17,7 @@ import '../navigation/navigation_app.dart';
 import '../navigation/session.dart';
 import 'controller.dart';
 import 'gateway.dart';
+import 'preview_mode.dart';
 
 class MembershipPreview extends StatefulWidget {
   const MembershipPreview({super.key});
@@ -35,7 +36,7 @@ class _MembershipPreviewState extends State<MembershipPreview>
   @override
   void initState() {
     super.initState();
-    if (!kDebugMode) return;
+    if (!kDebugMode && !membershipPreviewEnabled) return;
     const setting = String.fromEnvironment('DEV_MEMBERSHIP_HOST');
     final defaultHost = defaultTargetPlatform == TargetPlatform.android
         ? '10.0.2.2'

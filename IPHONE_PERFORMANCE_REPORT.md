@@ -36,3 +36,7 @@ API 36 ARM64 에뮬레이터 Debug 모드에서 같은 60초 합성 트랙을 �
 위치와 버퍼 갱신을 타임라인과 미니 플레이어 진행 표시로 제한했다. 드래그 상태는 타임라인 안에 두고, 트랙이 바뀌면 초기화한다. 재생·일시정지·트랙 전환은 제어 영역에 반영한다. 자동 시험에서 위치를 10번 갱신하고 슬라이더를 조작할 때 플레이어 목록과 버튼이 재생성되지 않는 것을 확인했다. 업데이트로 설치한 최종 Debug APK에서도 6초간 12프레임과 위젯 빌드 84회를 재현했다. 원시 집계는 `.local/dev-17-preview/logs/android-rebuild-before.json`과 `android-rebuild-after.json`에 있다. [플레이어 회귀 시험](apps/mobile/test/audio_catalog_test.dart)
 
 직전 Android Debug 성능 수정본에서 `adb shell am start -W`의 콜드 시작 성공 3회는 12.28초, 11.61초, 9.01초였다. 별도 1회는 12.28초에 도구가 대기를 종료했다. 백그라운드에서 같은 앱을 다시 연 1회는 3.06초였다. 최종 APK는 Mac에서 iOS와 Flutter 시험이 진행된 상태에서 콜드 시작 1회에 22.15초 걸렸다. 다른 빌드를 마친 뒤 에뮬레이터를 유지하고 앱 프로세스만 종료한 시작은 11.17초, 3.76초, 3.43초였다. `am start -W`의 액티비티 보고값이며 첫 입력 가능 시점과 프레임 시간은 별도 측정이 필요하다. 원시 기록은 `.local/dev-17-preview/logs/android-final-sequential-cold-start.log`에 있다.
+
+## 실제 iPhone Profile 재개
+
+iPhone 13 Pro Max(iOS 27.3)에 기존 개발 Bundle ID의 서명된 Profile 앱을 설치했다. 앱 프로세스가 다시 시작한 `XCTApplicationLaunchMetric(waitUntilResponsive: true)` 5회는 0.817·0.891·0.838·0.897·0.865초였다. 평균은 0.862초다. XCTest를 통한 탭 5회씩과 포그라운드 복귀 5회가 통과했다. 첫 Instruments App Launch 기록은 iOS 초기화 시작부터 최초 렌더링 종료까지 0.410초였다. Instruments의 CPU 샘플에 장치의 코어 수로 성립하지 않는 값이 있어 해당 CPU 비율은 폐기했다. [Profile 계측과 원시 증거](APP_PERFORMANCE_OPTIMIZATION_REPORT.md)

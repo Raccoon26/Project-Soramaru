@@ -18,3 +18,5 @@
 ## DEV-17 남은 조건
 
 합성 네트워크·기기와 운영 자격의 현재 상태는 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 기록한다. 운영 HTTPS와 공급자 검증은 [운영 활성화 계획](PRODUCTION_ACTIVATION_GUIDE.md)에 연결한다.
+
+코드 통합 차단 조건은 변경과 관련된 로컬 회귀, 실제 iPhone 핵심 기능, 미해결 P0/P1, 보안 검사, 문서, PR 최신 SHA의 필수 CI와 저장소 보호 조건이다. 나머지 iOS 실기기 및 Android 실기기는 각 플랫폼 출시 전 조건에 유지한다. [코드 통합 재개](DEV17_RESUME_CHECKPOINT.md) · [출시 체크리스트](RELEASE_CHECKLIST.md)

@@ -328,3 +328,23 @@ Node 잠금 설치, ESLint/TypeScript, API·저장소 87건, API/관리자 빌�
 속도 수정 뒤 Dart 포맷·Flutter 분석, Flutter 기본 시험 239건과 별도 로컬 실연결 5건을 통과했다. 시뮬레이터 네이티브 AAC 96·128kbps 시험은 재실행에서 1건을 통과했다. 피드 새로고침과 구간 음원 연결 재사용의 새 회귀 시험 2건이 기본 시험에 포함됐다. [성능 보고](IPHONE_PERFORMANCE_REPORT.md) · [네이티브 시험](IOS_NATIVE_COMPATIBILITY_REPORT.md)
 
 재생 위치·버퍼·드래그 갱신을 타임라인에 한정하는 회귀 시험을 추가했다. 최종 코드에서 Flutter 분석, 기본 시험 240건 및 Firebase·Worker·D1·R2 실연결 5건을 통과했다. 기본 시험에서 OS별 Golden 2건과 별도 플래그로 실행한 실연결 5건은 건너뛰었다. Android Emulator의 같은 합성 트랙에서 각 6초 동안 `Flutter.RebuiltWidgets`가 집계한 위젯 빌드가 3,168회에서 84회로 감소했다. [위젯 빌드 계측](IPHONE_PERFORMANCE_REPORT.md)
+
+## DEV-17 실제 iPhone Profile 재개
+
+API·저장소 87건과 Flutter 기본 240건을 재실행해 통과했다. macOS에서 OS Golden 2건 및 기본 실행에서 실연결 5건은 제외됐다. Profile 시험용 식별자와 합성 로그인 설정을 추가한 뒤 Flutter 분석을 재확인했다. 운영 npm 감사의 취약점 합계는 0건이다.
+
+실제 iPhone에서 Profile 앱 설치와 무선 XCUITest 러너 실행을 확인했다. 최초 시험의 Flutter 입력칸 식별 문제와 Wi‑Fi 인증서 갱신 문제를 수정한 뒤 합성 로그인과 5개 탭 표시를 확인했다. Profile XCTest의 앱 시작 응답성, 탭 전환·복귀, 콜드 피드, 스크롤과 일본어 검색을 각 5회 반복했다. 기존 카메라 경로로 밝은 합성 사진을 찍어 게시했고 R2 데이터의 해시와 EXIF 제거를 확인했다. 합성 톤의 96/128kbps 마이크 녹음·일시정지·재개와 미리 듣기 시험 2건이 통과했다. 반복 음원 시작·탐색 및 장시간 RADIO 측정은 계속 확인한다. [성능 시험](APP_PERFORMANCE_OPTIMIZATION_REPORT.md) · [장치 시험](IPHONE_REAL_DEVICE_TEST_REPORT.md)
+
+### 코드 통합용 영향 시험
+
+| 상태 | 검증 |
+|---|---|
+| PASS | Flutter analyze 및 현재 기본 전체 시험 241건. macOS Golden 2건과 별도 실행되는 합성 서버 연동 5건은 이 실행에서 제외됐다. 신규 1건은 카메라 오류 코드 4개에 대응하는 UI 문구를 확인한다. |
+| PASS | 실제 iPhone Profile에서 5탭 전환 25회와 포그라운드 복귀 5회. 두 합성 회원 로그인·로그아웃·재로그인과 기기 내 프로필 격리, 앱 재실행 뒤 세션 복구. |
+| PASS | 실제 iPhone Profile에서 합성 VOICE의 화면 잠금 중 재생, 시스템 일시정지·재생과 잠금 해제 뒤 앱 복귀. 이 시험의 시스템 버튼은 사용자가 직접 조작했다. |
+| PASS | 실제 iPhone Profile의 VOICE 시작·탐색·일시정지 5회 및 탭 전환 뒤 미니 플레이어에서 전체 재생으로 복귀. Android API 36 에뮬레이터의 새 ARM64 Debug APK 덮어 설치, 합성 로그인과 5탭. 최신 Mac iOS 비서명 빌드와 릴리스 자격 격리. |
+| PASS | 실제 iPhone 탭 복귀 후 안정된 피드 위치 유지. 처음에는 드래그의 관성으로 이동 중인 좌표를 읽어 실패했다. 시간차를 둔 두 화면에서 좌표가 안정된 게시물을 기준으로 재시험했다. |
+| PASS | 125개 요구사항과 공개 후보 파일에 대한 Gitleaks 검사. 기존 Android ARM64 릴리스 시험 APK의 API 36·v2·16KB, AAB 구조와 16KB, 양쪽 릴리스 AOT의 개발 중계 자격 분리 재확인. |
+| REUSED PASS | API·저장소 87건, 합성 서버 실연결 5건과 관리자 Chromium WebAuthn. 이후 서버·관리자 소스, 락, 백업·복원 데이터 처리 계약에 변경이 없다. 최신 PR CI는 헤드가 갱신되면 별도로 확인한다. |
+| REUSED PASS | 실제 카메라 촬영·첨부·업로드, 로컬 사진 처리·HEIC 등. 사진 선택기의 변경된 오류 문구만 모의 플러그인으로 재시험했다. 실제 iOS 권한 거부와 사진 접근은 출시 전 증거로 남긴다. |
+| PENDING | Android 실기기는 Android 출시 전. iOS 미디어의 나머지 권한 조합, VoiceOver, 오프라인, 계정 삭제, 30분 배터리와 운영 푸시는 각 출시 검증에 남겨 둔다. |

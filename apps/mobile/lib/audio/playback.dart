@@ -11,6 +11,7 @@ import 'package:just_audio/just_audio.dart' as engine;
 import '../community/drafts.dart';
 import '../membership/controller.dart';
 import '../membership/gateway.dart';
+import '../membership/preview_mode.dart';
 import 'downloads.dart';
 import 'device_audio_source.dart';
 
@@ -47,7 +48,8 @@ class AudioPlayback extends ChangeNotifier {
     this._store, {
     this.downloads,
     SecurityContext? securityContext,
-  }) : _deviceClient = kDebugMode && securityContext != null
+  }) : _deviceClient =
+           (kDebugMode || membershipPreviewEnabled) && securityContext != null
            ? (HttpClient(context: securityContext)
                ..connectionTimeout = const Duration(seconds: 8))
            : null,

@@ -18,4 +18,12 @@ DEV-16에서 이 표의 실기기 항목은 미실행이다. 모델과 OS, 테�
 
 ## DEV-17 실행 결과
 
+| 검증 환경 | 관찰한 범위 | 보류 중인 검증 |
+|---|---|---|
+| iPhone 13 Pro Max · iOS 27.3 · Profile | 개발 서명·실행, 합성 회원 세션, 하단 5탭, 반복 검색 및 스크롤, 카메라 촬영·게시물 업로드·EXIF 제거, 합성 톤 녹음·일시정지·재개·미리 듣기·초안에 추가 | 사진 선택기·HEIC·권한 전환, 오프라인·계정 삭제·알림·접근성, Bluetooth와 인터럽트, 세부 성능과 장시간 전력 |
+| Android API 36 에뮬레이터 | 설치·업데이트, 합성 피드와 음성, Android용 APK·AAB 검증 | Android 실기기 `PENDING — BEFORE ANDROID RELEASE`. 실제 권한, 배터리 및 접근성 포함 |
+| 운영 서비스 | 사용자 승인 전으로 대기 | 실제 자격, 스토어·도메인, R01~R05 권리 승인 |
+
 [iPhone 시험](IPHONE_REAL_DEVICE_TEST_REPORT.md) · [플랫폼 시험](CROSS_PLATFORM_DEVICE_TEST_REPORT.md) · [기기 성능 및 전력](IPHONE_PERFORMANCE_REPORT.md)
+
+코드 통합의 iPhone 핵심 검증은 합성 회원 두 계정 격리, 5탭 전환과 포그라운드 복귀, 스크롤 위치 유지, VOICE 탐색·일시정지, 미니/전체 플레이어, 잠금과 시스템 제어까지 통과했다. 전체 실기기의 보류 항목과 각 플랫폼 출시 조건은 표에 남는다.

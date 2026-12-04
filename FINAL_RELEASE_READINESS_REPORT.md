@@ -1,9 +1,13 @@
 # DEV-17 출시 준비도
 
+코드 통합, 플랫폼별 출시 검증과 운영 승인을 각각 판정한다. PR #19에는 iPhone 핵심 검증과 변경 범위의 CI·보호 조건을 적용한다. 나머지 iOS 실기기와 Android 실기기는 각 플랫폼 출시 조건에 유지한다. [코드 통합 재개](DEV17_RESUME_CHECKPOINT.md) · [재사용 모듈](FLUTTER_REUSE_GUIDE.md)
+
+실제 iPhone 핵심 회귀는 시작·복귀, 합성 계정·프로필·세션 격리, 5탭·스크롤 유지, VOICE·미니/전체 플레이어 및 시스템 잠금 제어까지 통과했다. 이 문서의 전체 iPhone·Android 검증과 운영 준비 상태는 아래 항목을 따로 적용한다.
+
 | 판정 | 현황 |
 |---|---|
 | DEV-17 LOCAL COMPLETE | 대기. Mac 인수와 iOS·Android 로컬 빌드, Flutter 240건, 합성 서버 실연결 5건, API·저장소 87건을 확인했다. 중간 체크포인트의 원격 CI는 Draft PR에 기록한다. |
-| IPHONE DEVICE VALIDATION COMPLETE | 보류. 실제 iPhone 개발 서명·설치·실행, 합성 로그인·약관·프로필, 5개 탭, 음성 스트리밍 및 화면 잠금 중 재생을 확인했다. 사용자 요청에 따라 후속 검증은 시뮬레이터·에뮬레이터부터 한다. 카메라·마이크·오프라인·접근성 및 실기기 Profile·배터리 증거가 남았다. |
+| IPHONE DEVICE VALIDATION COMPLETE | 대기. 실제 iPhone 개발 서명·설치·실행, 합성 로그인·약관·프로필, 5개 탭, 잠금 중 음성, Profile 시작 및 UI 반복, 카메라 촬영·게시와 합성 톤 녹음을 확인했다. 오프라인·계정 삭제·알림·접근성, 미디어 권한 전환과 CPU·메모리·장시간 전력은 검증 중이다. |
 | ANDROID DEVICE VALIDATION COMPLETE | 대기. ADB에서 실기기를 감지하지 못했다. |
 | PRODUCTION READY | 대기. R01~R05, 법적 문서 및 운영자 확정, HTTPS·실제 공급자·APNs/FCM·배포 서명·요금 검증이 필요하다. |
 

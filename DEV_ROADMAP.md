@@ -69,3 +69,5 @@ React와 독립 관리자 Worker에서 모바일 발행 권한과 운영 관리 
 ## DEV-17 출시 판단
 
 Mac 빌드, 필수 iPhone 실기기 및 Android 회귀의 결과를 [출시 준비도](FINAL_RELEASE_READINESS_REPORT.md)에 기록한다. 운영 활성화와 배포는 [승인 후 검증](PRODUCTION_ACTIVATION_GUIDE.md) 절차를 따른다.
+
+코드 통합은 실제 iPhone 핵심 회귀, 현 헤드 CI와 저장소 보호 조건을 확인한 뒤 진행한다. Android 실기기와 나머지 iOS 실기기는 각 플랫폼 출시 전 범위에 유지한다. [코드 재사용](FLUTTER_REUSE_GUIDE.md) · [재개 체크포인트](DEV17_RESUME_CHECKPOINT.md)

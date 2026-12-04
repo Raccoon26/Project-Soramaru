@@ -141,39 +141,43 @@ class _AudioCatalogPageState extends State<AudioCatalogPage> {
       ),
       row: (context, item) {
         final id = item['id'] as String;
-        return InkWell(
-          onTap: () =>
-              widget.navigation.open<void>(Destination(Screen.voiceDetail, id)),
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _AudioCover(api, item),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (widget.today && item['publishedAt'] is int)
+        return Semantics(
+          identifier: 'soramaru.audio.catalog.$id',
+          child: InkWell(
+            onTap: () => widget.navigation.open<void>(
+              Destination(Screen.voiceDetail, id),
+            ),
+            borderRadius: BorderRadius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AudioCover(api, item),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.today && item['publishedAt'] is int)
+                        Text(
+                          jstDay(item['publishedAt'] as int) ==
+                                  jstDay(DateTime.now().millisecondsSinceEpoch)
+                              ? '今日の音声'
+                              : '過去の音声',
+                        ),
                       Text(
-                        jstDay(item['publishedAt'] as int) ==
-                                jstDay(DateTime.now().millisecondsSinceEpoch)
-                            ? '今日の音声'
-                            : '過去の音声',
+                        item['title'] as String,
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    Text(
-                      item['title'] as String,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(whenPosted(item['publishedAt'])),
-                    if (item['durationMs'] case final int duration)
-                      Text(audioTime(Duration(milliseconds: duration))),
-                  ],
+                      Text(whenPosted(item['publishedAt'])),
+                      if (item['durationMs'] case final int duration)
+                        Text(audioTime(Duration(milliseconds: duration))),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -358,27 +362,30 @@ class _AudioDetailsPageState extends State<AudioDetailsPage> {
             if (playback == null && tracks.isNotEmpty)
               const Text('この端末では音声再生を利用できません。'),
             for (var index = 0; index < tracks.length; index++)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tracks[index].title),
-                subtitle: Text(
-                  audioTime(Duration(milliseconds: tracks[index].durationMs)),
+              Semantics(
+                identifier: 'soramaru.audio.track.${tracks[index].id}',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tracks[index].title),
+                  subtitle: Text(
+                    audioTime(Duration(milliseconds: tracks[index].durationMs)),
+                  ),
+                  leading: const Icon(Icons.audiotrack),
+                  onTap: playback == null ? null : () => open(index),
+                  trailing:
+                      data['downloadAllowed'] == 1 &&
+                          widget.navigation.downloads != null
+                      ? IconButton(
+                          tooltip: 'このトラックをダウンロード',
+                          icon: const Icon(Icons.download),
+                          onPressed: () => requestAudioDownload(
+                            context,
+                            widget.navigation.downloads!,
+                            [tracks[index].id],
+                          ),
+                        )
+                      : const Icon(Icons.play_arrow),
                 ),
-                leading: const Icon(Icons.audiotrack),
-                onTap: playback == null ? null : () => open(index),
-                trailing:
-                    data['downloadAllowed'] == 1 &&
-                        widget.navigation.downloads != null
-                    ? IconButton(
-                        tooltip: 'このトラックをダウンロード',
-                        icon: const Icon(Icons.download),
-                        onPressed: () => requestAudioDownload(
-                          context,
-                          widget.navigation.downloads!,
-                          [tracks[index].id],
-                        ),
-                      )
-                    : const Icon(Icons.play_arrow),
               ),
           ],
         ),
@@ -418,19 +425,22 @@ class AudioMiniPlayer extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: InkWell(
-                    onTap: () => navigation.open<void>(
-                      Destination(Screen.player, title.id),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.edge,
-                        vertical: Space.sm,
+                  child: Semantics(
+                    identifier: 'soramaru.player.mini-open',
+                    child: InkWell(
+                      onTap: () => navigation.open<void>(
+                        Destination(Screen.player, title.id),
                       ),
-                      child: Text(
-                        unavailable ? 'この音声は再生できません' : track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.edge,
+                          vertical: Space.sm,
+                        ),
+                        child: Text(
+                          unavailable ? 'この音声は再生できません' : track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
@@ -567,19 +577,22 @@ class AudioPlayerPage extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.center,
           children: [
-            IconButton(
-              tooltip: switch (audio.repeat) {
-                RepeatAudio.off => 'リピートなし',
-                RepeatAudio.track => '1曲リピート',
-                RepeatAudio.queue => '全曲リピート',
-              },
-              isSelected: audio.repeat != RepeatAudio.off,
-              onPressed: audio.changeRepeat,
-              icon: const Icon(Icons.repeat),
-              selectedIcon: Icon(
-                audio.repeat == RepeatAudio.track
-                    ? Icons.repeat_one
-                    : Icons.repeat_on,
+            Semantics(
+              identifier: 'soramaru.player.repeat',
+              child: IconButton(
+                tooltip: switch (audio.repeat) {
+                  RepeatAudio.off => 'リピートなし',
+                  RepeatAudio.track => '1曲リピート',
+                  RepeatAudio.queue => '全曲リピート',
+                },
+                isSelected: audio.repeat != RepeatAudio.off,
+                onPressed: audio.changeRepeat,
+                icon: const Icon(Icons.repeat),
+                selectedIcon: Icon(
+                  audio.repeat == RepeatAudio.track
+                      ? Icons.repeat_one
+                      : Icons.repeat_on,
+                ),
               ),
             ),
             IconButton(
@@ -608,6 +621,7 @@ class AudioPlayerPage extends StatelessWidget {
           ],
         ),
         Semantics(
+          identifier: 'soramaru.player.state',
           liveRegion: true,
           child: Text(
             audio.failure == null
@@ -658,6 +672,7 @@ class _AudioTimelineState extends State<_AudioTimeline> {
       return Column(
         children: [
           Semantics(
+            identifier: 'soramaru.player.position',
             label: '再生位置',
             child: Slider(
               value: current,
@@ -678,9 +693,12 @@ class _AudioTimelineState extends State<_AudioTimeline> {
               },
             ),
           ),
-          Text(
-            '${audioTime(Duration(milliseconds: current.round()))} / ${audioTime(duration)}',
-            textAlign: TextAlign.center,
+          Semantics(
+            identifier: 'soramaru.player.elapsed',
+            child: Text(
+              '${audioTime(Duration(milliseconds: current.round()))} / ${audioTime(duration)}',
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       );

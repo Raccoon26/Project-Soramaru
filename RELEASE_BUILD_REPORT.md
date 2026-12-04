@@ -18,3 +18,7 @@ Mac의 ARM64 릴리스 시험 APK는 `flutter build apk --release --split-per-ab
 검증한 산출물만 `.local/dev-17-preview/`에 모아 보관한다. Android 릴리스 시험 서명은 로컬 개발용이다. 실제 배포 서명, 운영 앱 식별자 및 Archive/IPA 발급은 별도 작업이다. [iOS 가이드](IOS_BUILD_GUIDE.md) · [Android 16KB](https://developer.android.com/guide/practices/page-sizes)
 
 공개 저장소의 무료 macOS 표준 러너에 비서명 빌드 확인을 추가했다. `macos-26` ARM64와 Xcode 26.6을 사용하고 비밀이나 아티팩트 업로드를 요구하지 않는다. PR과 실행 결과는 후속 검증에 남는다. [러너 이미지](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) · [요금 정책](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+
+코드 통합 재개에서 기존 Android 릴리스 APK와 AAB의 API 36, APK v2 및 16KB, AAB 구조와 16KB 정책을 다시 검사했다. APK 1개와 AAB의 세 ABI에 포함된 `libapp.so`에서 실제 개발 중계 키 및 헤더를 찾지 못했다. Android 네이티브 코드·Gradle 설정·잠금 버전은 체크포인트와 같다. 변경 영향이 있는 Debug 회원 흐름과 현재 PR 헤드 CI는 별도로 기록한다.
+
+새 iOS 비서명 Release를 기존 체크아웃에서 빌드했다. 최소 iOS 15.0, Privacy Manifest, Firebase Messaging 자동 초기화 비활성, Swift StudioAudio 채널과 개발 중계 키·헤더 배제를 확인했다. 새 ARM64 Debug APK는 기존 프로젝트의 Debug 키로 서명한 후 에뮬레이터에 덮어 설치했다. 합성 계정 로그인과 일본어 5탭을 확인했으며, 최신 보존 APK는 111,235,775바이트다. 빌드 중 사용자 기본 위치에 새로 생성된 Debug 키는 기존 프로젝트 키와 일치하지 않아 비공개 프로젝트 증거 경로로 옮겼다. [플랫폼 시험](CROSS_PLATFORM_DEVICE_TEST_REPORT.md)

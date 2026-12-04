@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../network/api_client.dart';
+import 'preview_mode.dart';
 
 typedef Json = Map<String, Object?>;
 const memberPolicyVersion = '2026-11-dev-2';
@@ -240,7 +241,7 @@ class LoopbackMembership
         defaultHeaders: {'X-Soramaru-Device-Key': key},
       ) {
     final ip = InternetAddress.tryParse(host);
-    if (!kDebugMode ||
+    if (!(kDebugMode || membershipPreviewEnabled) ||
         defaultTargetPlatform != TargetPlatform.iOS ||
         ip == null ||
         ip.type != InternetAddressType.IPv4 ||
